@@ -31,19 +31,9 @@ export const CROP_NAMES: Record<string, string> = {
 
 export const CROPS = ["mint", "rice", "potato", "wheat", "mustard"] as const;
 
+/** The eight women's influence items N7 to N14, asked in both rounds in this order
+ *  (2026 codebook: the score women_empowerment is T1 to T8 in both years). */
 export const WOMEN_EMPOWERMENT_QUESTIONS = [
-  "Agricultural production",
-  "Livestock management",
-  "Non-farm activities",
-  "Income usage",
-  "Credit & savings",
-  "Community groups",
-  "Freedom of movement",
-  "Time allocation",
-];
-
-/** The 2026 midline asked a different set of eight influence questions (N7 to N14). */
-export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = [
   "Crops: grow & sell",
   "Crop income use",
   "Household finances",
@@ -53,20 +43,20 @@ export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = [
   "Buying/selling assets",
   "Economic freedom",
 ];
+/** Items whose wording did not change between 2024 and 2026 (N10 to N13); the other four were
+ *  moved to the first person or, for N12, had their scale reversed, so they compare with a caveat. */
+export const WOMEN_QUESTIONS_UNCHANGED = [4, 5, 6, 7] as const;
 
-export function womenQuestionLabels(round: string): string[] {
-  return round === "midline" ? WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE : WOMEN_EMPOWERMENT_QUESTIONS;
+/** The 2026 midline asked a different set of eight influence questions (N7 to N14). */
+export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = WOMEN_EMPOWERMENT_QUESTIONS;
+
+export function womenQuestionLabels(_round: string): string[] {
+  return WOMEN_EMPOWERMENT_QUESTIONS;
 }
 
-/** Baseline question index ↔ midline question index where the two rounds asked the same thing.
- *  Keys and values are 1-based (womenQ1 … womenQ8). */
-export const WOMEN_QUESTION_CROSSWALK: Record<number, number> = {
-  1: 1, // agricultural production ↔ growing & selling crops
-  4: 2, // income usage ↔ spending crop income
-  5: 3, // credit & savings ↔ household finances
-  6: 6, // community groups ↔ community meetings
-  3: 8, // non-farm activities ↔ freedom for economic activity
-};
+/** Baseline question index ↔ midline question index: the same item in both rounds.
+ *  Keys and values are 1-based (womenQ1 … womenQ8); only WOMEN_QUESTIONS_UNCHANGED compare without a caveat. */
+export const WOMEN_QUESTION_CROSSWALK: Record<number, number> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 
 export const MAP_CENTER: [number, number] = [26.943, 81.396];
 export const MAP_ZOOM = 10;

@@ -21,10 +21,16 @@ export interface RoundDef {
   available: boolean;
   /** Calendar year the round's income data describes (the LIB calculator anchors here) */
   surveyYear: number;
-  /** Living income benchmark (household, USD/yr) the round's above-LIB flags were computed against */
+  /** Living income benchmark for a six-person household (USD/yr) the round's above-LIB flags were computed against; each household is read against libUsd / 6 x its size */
   libUsd: number;
+  /** The same benchmark in rupees, as the study states it */
+  libInr: number;
   /** The same benchmark per person, as the map legend and income waterfall quote it */
   libPerCapitaUsd: number;
+  /** USD per INR the round's money fields were converted at; rupees = USD / usdPerInr */
+  usdPerInr: number;
+  /** Where the benchmark comes from */
+  libSource: string;
   /** Where the round's records come from */
   source: string;
   /** True while the round's benchmark is a provisional figure */
@@ -42,9 +48,12 @@ export const ROUNDS: RoundDef[] = [
     dataDir: "rounds/baseline",
     available: true,
     surveyYear: 2024,
-    libUsd: 4933.5,
+    libUsd: 4980,
+    libInr: 415000,
     libPerCapitaUsd: 830,
-    source: "2024 baseline panel (Datadashboarddata), 2,579 households",
+    usdPerInr: 0.012,
+    libSource: "Anker living income benchmark, October 2022 (USD 4,980 for six), scaled by household size; the 2024 report quotes a flat USD 5,439 after CPI",
+    source: "2024 baseline survey (Datadashboarddata), 2,579 households",
   },
   {
     id: "midline",
@@ -54,11 +63,12 @@ export const ROUNDS: RoundDef[] = [
     dataDir: "rounds/midline",
     available: true,
     surveyYear: 2026,
-    libUsd: 5996.5,
-    libPerCapitaUsd: 999.4,
-    source: "Heurista midline study (Mint Farming & Livelihood Outcomes Assessment 2026), Final data analysis workspace, exported 2026-12-01, 2,158 households",
-    /** The 2026 benchmark is provisional until the Anker living income study for Barabanki and Sitapur reports */
-    libProvisional: true,
+    libUsd: 4538.79,
+    libInr: 433504,
+    libPerCapitaUsd: 756.46,
+    usdPerInr: 0.01047,
+    libSource: "LIB study 2026 (I4DI, 28 October 2026): INR 433,504 for four adults and two children at October 2026 prices, scaled by household size",
+    source: "I4DI final midline household file of 2 December 2026 (Midline_Household_Data_Final_2026-12-02), 2,158 households; coordinates and raw answers from the Heurista export of 1 December 2026",
   },
   // Uncomment when endline data arrives:
   // {

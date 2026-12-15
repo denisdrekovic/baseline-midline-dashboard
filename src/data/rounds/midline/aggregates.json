@@ -3,124 +3,158 @@
   "totalDistricts": 1,
   "totalBlocks": 17,
   "totalVillages": 153,
-  "avgIncome": 3077.6485689951073,
-  "medianIncome": 2190.936495,
-  "avgProductivity": 0.5818665894346612,
+  "avgIncome": 3233.2831178064907,
+  "medianIncome": 2388.259353931582,
+  "avgProductivity": 0.5815314643188155,
   "avgWomenEmpowerment": 3.2974093264248703,
   "districts": [
     "Barabanki"
   ],
   "blocks": [
-    "FATEHPUR",
-    "SIDHHAUR",
     "BANI KODAR",
-    "DARIYABAD",
-    "PUREDALAI",
-    "MASAULI",
-    "RAMPUR MATHURA",
-    "NINDURA",
-    "MAHMUDABAD",
-    "PAHLA",
-    "DEWA",
-    "HAIDARGARH",
-    "BANKI",
-    "SURATGANJ",
     "RAMNAGAR",
+    "MASAULI",
+    "HARAKH",
     "NAWABGANJ",
-    "HARAKH"
+    "SIDHHAUR",
+    "HAIDARGARH",
+    "FATEHPUR",
+    "PUREDALAI",
+    "NINDURA",
+    "PAHLA",
+    "DARIYABAD",
+    "MAHMUDABAD",
+    "SURATGANJ",
+    "DEWA",
+    "RAMPUR MATHURA",
+    "BANKI"
   ],
   "segments": [],
   "projectGroups": [
     {
       "group": "T-1",
-      "count": 631,
-      "avgIncome": 2121.365379424664,
-      "avgResources": 0.3951667194928688,
-      "avgProductivity": 0.6207635499207612,
-      "avgEmpowerment": 3.292279411764706
+      "count": 632,
+      "avgIncome": 2274.781030362642,
+      "avgResources": 0.39543813291139296,
+      "avgProductivity": 0.6194700949367089,
+      "avgEmpowerment": 3.288073394495413
     },
     {
       "group": "T-2",
-      "count": 662,
-      "avgIncome": 5196.414066255082,
-      "avgResources": 0.7619761329305135,
-      "avgProductivity": 0.7136888217522681,
-      "avgEmpowerment": 3.0945273631840795
+      "count": 661,
+      "avgIncome": 5392.218029507257,
+      "avgResources": 0.7622715582450836,
+      "avgProductivity": 0.7134674735249634,
+      "avgEmpowerment": 3.0980066445182723
     },
     {
       "group": "Control",
       "count": 865,
-      "avgIncome": 2153.7086076457927,
-      "avgResources": 0.45406208092485534,
-      "avgProductivity": 0.45260612716762955,
+      "avgIncome": 2283.823398303948,
+      "avgResources": 0.4540620809248553,
+      "avgProductivity": 0.45299167630057724,
       "avgEmpowerment": 3.4572158365261814
+    }
+  ],
+  "arms": [
+    {
+      "arm": "T-1",
+      "count": 632,
+      "panel": 631,
+      "meanNetIncomeInr": 217267,
+      "medianNetIncomeInr": 151130,
+      "aboveLibPct": 14.08
+    },
+    {
+      "arm": "T-2",
+      "count": 661,
+      "panel": 128,
+      "meanNetIncomeInr": 515016,
+      "medianNetIncomeInr": 459509,
+      "aboveLibPct": 58.25
+    },
+    {
+      "arm": "Control-T1",
+      "count": 627,
+      "panel": 181,
+      "meanNetIncomeInr": 168075,
+      "medianNetIncomeInr": 134040,
+      "aboveLibPct": 5.74
+    },
+    {
+      "arm": "Control-T2",
+      "count": 238,
+      "panel": 73,
+      "meanNetIncomeInr": 349997,
+      "medianNetIncomeInr": 280467,
+      "aboveLibPct": 21.43
     }
   ],
   "crops": [
     {
       "crop": "mint",
       "totalFarmers": 2158,
-      "avgYield": 58.35469633750579,
-      "avgIncome": 1299.0180852731805,
-      "avgExpenses": 462.58987951807296,
-      "avgNetIncome": 1299.0180852731805,
-      "avgAcre": 2.2377664504170554,
-      "medianNetIncome": 695.46975
+      "avgYield": 58.16009731232622,
+      "avgIncome": 1298.6184771689254,
+      "avgExpenses": 462.62686283595946,
+      "avgNetIncome": 1298.6184771689254,
+      "avgAcre": 2.2377664504170545,
+      "medianNetIncome": 692.857485
     },
     {
       "crop": "rice",
       "totalFarmers": 2148,
-      "avgYield": 19.488626629422708,
-      "avgIncome": 645.9055182169468,
-      "avgExpenses": 498.0611080074487,
-      "avgNetIncome": 645.9055182169468,
-      "avgAcre": 2.9241294227188037,
+      "avgYield": 19.34680167597764,
+      "avgIncome": 645.7842689055525,
+      "avgExpenses": 498.17669459962843,
+      "avgNetIncome": 645.7842689055525,
+      "avgAcre": 2.924129422718813,
       "medianNetIncome": 438.0648
     },
     {
       "crop": "potato",
       "totalFarmers": 1300,
-      "avgYield": 113.32777521170124,
-      "avgIncome": 887.4024644496951,
-      "avgExpenses": 1412.592169230768,
-      "avgNetIncome": 887.4024644496951,
-      "avgAcre": 2.5688307692307744,
+      "avgYield": 112.93330000000003,
+      "avgIncome": 887.0812716859642,
+      "avgExpenses": 1412.5066999999974,
+      "avgNetIncome": 887.0812716859642,
+      "avgAcre": 2.568830769230771,
       "medianNetIncome": 462.433725
     },
     {
       "crop": "wheat",
-      "totalFarmers": 1242,
+      "totalFarmers": 1227,
       "avgYield": 0,
-      "avgIncome": 415.6039107623922,
-      "avgExpenses": 105.23561883899282,
-      "avgNetIncome": 415.6039107623922,
+      "avgIncome": 337.0394575923997,
+      "avgExpenses": 102.60532780083001,
+      "avgNetIncome": 337.0394575923997,
       "avgAcre": 0,
-      "medianNetIncome": 316.194
+      "medianNetIncome": 224.058
     },
     {
       "crop": "mustard",
       "totalFarmers": 1637,
-      "avgYield": 7.114694376528109,
-      "avgIncome": 322.8219233003129,
-      "avgExpenses": 101.6713744654857,
-      "avgNetIncome": 322.8219233003129,
-      "avgAcre": 0.9059071472205302,
-      "medianNetIncome": 208.51005
+      "avgYield": 7.08717165546732,
+      "avgIncome": 323.00869197859504,
+      "avgExpenses": 101.6654306658524,
+      "avgNetIncome": 323.00869197859504,
+      "avgAcre": 0.9059010384850349,
+      "medianNetIncome": 206.42651999999998
     }
   ],
   "genders": [
-    "Female",
-    "Male"
+    "Male",
+    "Female"
   ],
   "castes": [
     "OBC",
     "SC",
-    "ST",
-    "General"
+    "General",
+    "ST"
   ],
   "farmSizes": [
-    "0-2 Acres",
     "2.5-5 Acres",
+    "0-2 Acres",
     "2-2.5 Acres",
     ">5 Acres"
   ],
@@ -285,15 +319,34 @@
     "WAZIDPUR"
   ],
   "source": {
-    "system": "Heurista",
+    "system": "I4DI final household file",
+    "file": "Midline_Household_Data_Final_2026-12-02.csv",
     "study": "Midline Survey: Mint Farming & Livelihood Outcomes Assessment (2026)",
-    "workspace": "Final data analysis",
-    "exportedAt": "2026-12-01T17:36:07Z",
+    "rawAnswersFrom": "Heurista csv_package export of 2026-12-01 (GPS, village, raw questionnaire answers only)",
     "surveyYear": 2026,
     "usdPerInr": 0.01047,
-    "provisionalLibUsd": 5996.5,
+    "benchmark": {
+      "name": "LIB study 2026 (I4DI, 28 October 2026)",
+      "inrForSix": 433504,
+      "usdForSix": 4538.79,
+      "basis": "INR 433,504 a year for 4 adults and 2 children at October 2026 prices, scaled by household size / 6; each round's benchmark at the prices of its survey year"
+    },
     "households": 2158,
-    "analysisSample": 2112,
-    "panelHouseholds": 989
+    "analysisSample": 2158,
+    "panelHouseholds": 1013,
+    "incomeIncomplete": 27,
+    "negativeIncome": 23,
+    "qualityStatus": {
+      "suspect": 731,
+      "unreviewed": 1427
+    },
+    "join": {
+      "byId": 1547,
+      "byFingerprint": 610,
+      "ambiguous": 1,
+      "unmatched": 0,
+      "heuristaOnly": 0
+    },
+    "rulesSince": "Income rules of 19 to 28 October 2026 (codebook sheet 'Changes to apply'): Tukey outlier caps on yields and costs, land rent and livestock cleaning, PDS rations valued as income in kind, wheat call-backs"
   }
 }

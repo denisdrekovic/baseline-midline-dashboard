@@ -22,16 +22,15 @@ interface WomenComparativeProps {
 const ALL_GROUPS: ProjectGroup[] = ["T-1", "T-2", "Control"];
 const TREATMENT_GROUPS: ProjectGroup[] = ["T-1", "T-2"];
 
-/* The two rounds asked different influence questions, so only the five topics both asked
- * are compared, each pairing a baseline field with the midline field that carries it
- * (see WOMEN_QUESTION_CROSSWALK). Community involvement is reverse-scored: lower values =
- * more involved (1 = Very involved, 5 = Not involved). */
+/* Both rounds asked the same eight influence items (N7 to N14). Four kept their wording in 2026,
+ * N10 to N13, and only those are compared here, as the midline report does. The other four were
+ * moved to the first person (N7 to N9, N14) and compare only with a caveat. Community involvement
+ * (N12) is reverse-scored: lower values = more involved (1 = Very involved, 5 = Not involved). */
 const WEI_QUESTIONS: { bKey: keyof Farmer; mKey: keyof Farmer; label: string; reverse: boolean }[] = [
-  { bKey: "womenQ1", mKey: "womenQ1", label: "Crops", reverse: false },
-  { bKey: "womenQ4", mKey: "womenQ2", label: "Crop income", reverse: false },
-  { bKey: "womenQ5", mKey: "womenQ3", label: "Finances", reverse: false },
-  { bKey: "womenQ6", mKey: "womenQ6", label: "Community", reverse: true },
-  { bKey: "womenQ3", mKey: "womenQ8", label: "Non-farm work", reverse: false },
+  { bKey: "womenQ4", mKey: "womenQ4", label: "Children's education", reverse: false },
+  { bKey: "womenQ5", mKey: "womenQ5", label: "Family healthcare", reverse: false },
+  { bKey: "womenQ6", mKey: "womenQ6", label: "Community meetings", reverse: true },
+  { bKey: "womenQ7", mKey: "womenQ7", label: "Family assets", reverse: false },
 ];
 
 function avg(arr: number[]): number {
