@@ -7,6 +7,7 @@
 
 import type { Farmer, ProjectGroup } from "@/lib/data/types";
 import { isAboveLIB, isFpcMember, hasTraining, hasGapAdoption, median } from "./statistics";
+import { moneyDiff, moneyPctChange } from "./formatters";
 
 /* ═══════════════════════════════════
    Types
@@ -15,9 +16,13 @@ import { isAboveLIB, isFpcMember, hasTraining, hasGapAdoption, median } from "./
 export interface ComparisonKPI {
   metric: string;
   label: string;
+  /** Currency metrics: USD, format with formatMoney(v, "baseline") */
   baselineValue: number;
+  /** Currency metrics: USD, format with formatMoney(v, "midline") */
   midlineValue: number;
+  /** Currency metrics: already in the display currency, each round converted at its own rate; format with formatDisplayMoney */
   absoluteChange: number;
+  /** Currency metrics: measured in the display currency */
   percentChange: number;
   direction: "up" | "down" | "flat";
   format: "percent" | "currency" | "number" | "index";
@@ -33,8 +38,10 @@ export interface DIDResult {
   metric: string;
   label: string;
   treatmentGroup: ProjectGroup;
+  /** Currency metrics: USD */
   treatmentBaseline: number;
   treatmentMidline: number;
+  /** Currency metrics: in the display currency (see ComparisonKPI.absoluteChange) */
   treatmentChange: number;
   controlBaseline: number;
   controlMidline: number;
@@ -95,6 +102,16 @@ function direction(diff: number, threshold = 0.5): "up" | "down" | "flat" {
   if (diff > threshold) return "up";
   if (diff < -threshold) return "down";
   return "flat";
+}
+
+/** Midline minus baseline; money is differenced in the display currency after converting each round at its own rate. */
+function metricChange(format: ComparisonKPI["format"], bVal: number, mVal: number): number {
+  return format === "currency" ? moneyDiff(bVal, mVal) : mVal - bVal;
+}
+
+function metricPctChange(format: ComparisonKPI["format"], bVal: number, mVal: number): number {
+  if (format === "currency") return moneyPctChange(bVal, mVal);
+  return bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0;
 }
 
 /* ═══════════════════════════════════
@@ -228,8 +245,8 @@ export function computeGroupKPIs(
   return defs.map((m) => {
     const bVal = baselineFarmers.length ? m.extract(baselineFarmers) : 0;
     const mVal = midlineFarmers.length ? m.extract(midlineFarmers) : 0;
-    const diff = mVal - bVal;
-    const pctChg = bVal !== 0 ? (diff / Math.abs(bVal)) * 100 : 0;
+    const diff = metricChange(m.format, bVal, mVal);
+    const pctChg = metricPctChange(m.format, bVal, mVal);
 
     return {
       metric: m.id,
@@ -292,8 +309,8 @@ export function computeDID(
   const cBaseVal = def.extract(cBase);
   const cMidVal = cMid.length ? def.extract(cMid) : cBaseVal;
 
-  const tChange = tMidVal - tBaseVal;
-  const cChange = cMidVal - cBaseVal;
+  const tChange = tMid.length ? metricChange(def.format, tBaseVal, tMidVal) : 0;
+  const cChange = cMid.length ? metricChange(def.format, cBaseVal, cMidVal) : 0;
   const effect = tChange - cChange;
 
   return {

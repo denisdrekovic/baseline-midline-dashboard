@@ -24,6 +24,7 @@ import {
 } from "recharts";
 import { CHART_THEME } from "@/lib/data/constants";
 import CustomTooltip from "./CustomTooltip";
+import { formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 
 export interface ParallelTrendsGroup {
   key: string;
@@ -139,8 +140,7 @@ export default function ParallelTrendsChart({
   ]);
 
   const defaultYFmt = (v: number) => {
-    if (Math.abs(v) >= 10_000) return `$${(v / 1000).toFixed(0)}k`;
-    if (Math.abs(v) >= 1000) return `$${(v / 1000).toFixed(1)}k`;
+    if (Math.abs(v) >= 1000) return formatDisplayMoneyCompact(v);
     return v.toFixed(1);
   };
 

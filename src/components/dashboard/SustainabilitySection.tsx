@@ -1,5 +1,7 @@
 "use client";
 
+import { toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
+
 import { useMemo } from "react";
 import ChartContainer from "@/components/ui/ChartContainer";
 import type { TableRow } from "@/components/ui/ChartContainer";
@@ -81,7 +83,7 @@ export default function SustainabilitySection({ data }: { data: import("@/lib/da
     return {
       carbonScatter: sampled.map((f) => ({
         x: f.soilCarbon!,
-        y: f.totalNetIncomeUsd!,
+        y: toDisplayMoney(f.totalNetIncomeUsd!),
         name: isAdmin ? f.name : "Farmer",
         color: f.project
           ? (PROJECT_COLORS as Record<string, string>)[f.project] || "#17A2B8"
@@ -117,8 +119,8 @@ export default function SustainabilitySection({ data }: { data: import("@/lib/da
   );
   const scatterTableData: TableRow[] = useMemo(
     () => isAdmin
-      ? carbonScatter.slice(0, 50).map((d) => ({ Farmer: d.name || "—", "Soil Carbon (tCO₂e)": d.x.toFixed(2), "Income ($)": Math.round(d.y) }))
-      : carbonScatter.slice(0, 50).map((d, i) => ({ "#": i + 1, "Soil Carbon (tCO₂e)": d.x.toFixed(2), "Income ($)": Math.round(d.y) })),
+      ? carbonScatter.slice(0, 50).map((d) => ({ Farmer: d.name || "—", "Soil Carbon (tCO₂e)": d.x.toFixed(2), [`Income (${moneyCode()})`]: Math.round(d.y) }))
+      : carbonScatter.slice(0, 50).map((d, i) => ({ "#": i + 1, "Soil Carbon (tCO₂e)": d.x.toFixed(2), [`Income (${moneyCode()})`]: Math.round(d.y) })),
     [carbonScatter, isAdmin]
   );
   const segTableData: TableRow[] = useMemo(
@@ -198,7 +200,7 @@ export default function SustainabilitySection({ data }: { data: import("@/lib/da
             <ScatterPlotChart
               data={carbonScatter}
               xLabel="Soil Carbon (tCO₂e)"
-              yLabel="Net Income (USD)"
+              yLabel={`Net Income (${moneyCode()})`}
               height={160}
               tooltipTitle="Carbon-Income Relationship"
             />

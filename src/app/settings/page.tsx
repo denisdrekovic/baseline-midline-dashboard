@@ -93,9 +93,8 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
 }
 
 const CURRENCY_LABELS: Record<CurrencyOption, string> = {
-  USD: "USD ($)",
   INR: "INR (₹)",
-  EUR: "EUR (€)",
+  USD: "USD ($)",
 };
 
 const AREA_LABELS: Record<AreaUnitOption, string> = {
@@ -159,11 +158,11 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium">Currency</p>
-                <p className="text-xs text-[var(--text-tertiary)]">Display currency for income values</p>
+                <p className="text-xs text-[var(--text-tertiary)]">Rupees at each survey round&apos;s own exchange rate, or the underlying US dollars</p>
               </div>
               <SettingsDropdown
                 value={currency}
-                options={["USD", "INR", "EUR"] as CurrencyOption[]}
+                options={["INR", "USD"] as CurrencyOption[]}
                 onChange={setCurrency}
                 formatLabel={(v) => CURRENCY_LABELS[v]}
               />

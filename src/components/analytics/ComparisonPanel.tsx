@@ -50,7 +50,7 @@ import {
 import { useAnimatedData } from "@/hooks/useAnimatedData";
 import AnimatedNumber from "@/components/shared/AnimatedNumber";
 import { CROP_NAMES } from "@/lib/data/constants";
-import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatPercent, formatMoneyCompact, formatMoney } from "@/lib/utils/formatters";
 import { assignColors, BAU_COLOR, BAU_DASH, lighten } from "@/lib/utils/comparisonColors";
 import type { Farmer } from "@/lib/data/types";
 import {
@@ -944,7 +944,7 @@ export default function ComparisonPanel({
                     <LineChart data={incomeAnimated}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
                       <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
-                      <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`} />
+                      <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoneyCompact(v)} />
                       <Tooltip content={<ComparisonTooltip />} />
                       <Line type="monotone" dataKey="Reported_LIB" stroke="none" dot={{ r: 3, fill: "#FB8500" }} name="Reported LIB Benchmark" isAnimationActive={false} />
                       <Line type="monotone" dataKey="Reported_T1" stroke="none" dot={{ r: 3, fill: "#007BFF" }} name="Reported T1 Income" isAnimationActive={false} />
@@ -997,7 +997,7 @@ export default function ComparisonPanel({
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={cropBarData} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
-                      <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${v}`} />
+                      <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoney(v)} />
                       <YAxis type="category" dataKey="crop" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} width={60} />
                       <Tooltip content={<ComparisonTooltip />} />
                       {scenarioResults.map((sr) => {

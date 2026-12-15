@@ -2,7 +2,7 @@
 
 import type { DIDResult } from "@/lib/utils/comparison";
 import { significanceStars } from "@/lib/utils/comparison";
-import { formatUSD, formatPercent } from "@/lib/utils/formatters";
+import { formatDisplayMoney, formatPercent } from "@/lib/utils/formatters";
 import { PROJECT_COLORS } from "@/lib/data/constants";
 import type { ProjectGroup } from "@/lib/data/types";
 
@@ -10,22 +10,11 @@ interface DIDCardProps {
   result: DIDResult;
 }
 
-function fmtVal(value: number, format: string): string {
-  switch (format) {
-    case "currency":
-      return formatUSD(value);
-    case "percent":
-      return formatPercent(value);
-    default:
-      return value.toFixed(2);
-  }
-}
-
 function fmtChange(value: number, format: string): string {
   const sign = value >= 0 ? "+" : "";
   switch (format) {
     case "currency":
-      return `${sign}${formatUSD(value)}`;
+      return `${sign}${formatDisplayMoney(value)}`;
     case "percent":
       return `${sign}${value.toFixed(1)}pp`;
     default:

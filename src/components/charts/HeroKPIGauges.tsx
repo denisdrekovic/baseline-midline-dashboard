@@ -11,7 +11,7 @@
 /* ------------------------------------------------------------------ */
 
 import { useState } from "react";
-import { formatUSD, formatPercent } from "@/lib/utils/formatters";
+import { formatMoney, formatPercent } from "@/lib/utils/formatters";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 export interface HeroKPI {
@@ -32,9 +32,9 @@ interface HeroKPIGaugesProps {
 }
 
 /* ── Helpers ── */
-function fmtValue(v: number, fmt: string): string {
+function fmtValue(v: number, fmt: string, round: "baseline" | "midline"): string {
   switch (fmt) {
-    case "currency": return formatUSD(v);
+    case "currency": return formatMoney(v, round);
     case "percent": return formatPercent(v);
     default: return v.toFixed(2);
   }
@@ -90,7 +90,7 @@ function HeroCard({ kpi, isHovered, onHover, onLeave }: {
       <div className="flex items-baseline gap-2">
         <span className="text-[22px] font-bold text-[var(--text-primary)]"
           style={{ fontFamily: "var(--font-heading)", lineHeight: 1.1 }}>
-          {fmtValue(kpi.midline, kpi.format)}
+          {fmtValue(kpi.midline, kpi.format, "midline")}
         </span>
         <span
           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold"
@@ -106,7 +106,7 @@ function HeroCard({ kpi, isHovered, onHover, onLeave }: {
 
       {/* Baseline context */}
       <div className="text-[9px] text-[var(--text-quaternary)] mt-0.5">
-        was <span className="font-mono text-[var(--text-tertiary)]">{fmtValue(kpi.baseline, kpi.format)}</span>
+        was <span className="font-mono text-[var(--text-tertiary)]">{fmtValue(kpi.baseline, kpi.format, "baseline")}</span>
       </div>
     </div>
   );
@@ -127,7 +127,7 @@ function CompactMetric({ kpi }: { kpi: HeroKPI }) {
       </span>
       <div className="flex items-center gap-2 shrink-0">
         <span className="text-[10px] font-bold font-mono text-[var(--text-primary)]">
-          {fmtValue(kpi.midline, kpi.format)}
+          {fmtValue(kpi.midline, kpi.format, "midline")}
         </span>
         <span
           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold"

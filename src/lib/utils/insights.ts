@@ -1,6 +1,7 @@
 import { Farmer, Insight, ProjectGroup } from "../data/types";
 import { mean, percentile, isAboveLIB } from "./statistics";
 import { PROJECT_SHORT } from "../data/constants";
+import { formatMoney } from "./formatters";
 
 /* ===================================================================
    Helpers
@@ -141,7 +142,7 @@ export function generateInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Leaf",
       title: "Treatment vs Control",
-      body: `T-1 farmers earn ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% more` : `${Math.abs(incomeDiff).toFixed(0)}% less`} than Control ($${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr). LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control).`,
+      body: `T-1 farmers earn ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% more` : `${Math.abs(incomeDiff).toFixed(0)}% less`} than Control (${formatMoney(t1.avgIncome)} vs ${formatMoney(ctrl.avgIncome)}/yr). LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control).`,
       severity: incomeDiff > 10 ? "success" : incomeDiff > 0 ? "info" : "warning",
     });
   }
@@ -221,7 +222,7 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
       type: "trend",
       icon: "TrendingUp",
       title: "GAP Adoption Is the Strongest Income Lever",
-      body: `Treatment farmers practicing Good Agricultural Practices (≥40% adoption) earn ${premium.toFixed(0)}% more ($${Math.round(adopterIncome).toLocaleString()} vs $${Math.round(nonAdopterIncome).toLocaleString()}/yr).${lowGapGroup && lowGapGroup.gapAdoptPct < 30 ? ` Priority: ${lowGapGroup.label} has only ${lowGapGroup.gapAdoptPct.toFixed(0)}% adoption among ${lowGapGroup.farmers.length} farmers.` : ""}`,
+      body: `Treatment farmers practicing Good Agricultural Practices (≥40% adoption) earn ${premium.toFixed(0)}% more (${formatMoney(adopterIncome)} vs ${formatMoney(nonAdopterIncome)}/yr).${lowGapGroup && lowGapGroup.gapAdoptPct < 30 ? ` Priority: ${lowGapGroup.label} has only ${lowGapGroup.gapAdoptPct.toFixed(0)}% adoption among ${lowGapGroup.farmers.length} farmers.` : ""}`,
       severity: "warning",
     });
   }
@@ -242,7 +243,7 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Users",
       title: "FPC Membership Effect in Treatment Groups",
-      body: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} ($${Math.round(fpcIncome).toLocaleString()} vs $${Math.round(nonFpcIncome).toLocaleString()}/yr). Only ${overallFpcRate.toFixed(0)}% are FPC members — expanding membership could ${diff > 0 ? "replicate this income advantage" : "still provide market access and collective bargaining benefits"}.`,
+      body: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} (${formatMoney(fpcIncome)} vs ${formatMoney(nonFpcIncome)}/yr). Only ${overallFpcRate.toFixed(0)}% are FPC members — expanding membership could ${diff > 0 ? "replicate this income advantage" : "still provide market access and collective bargaining benefits"}.`,
       severity: diff > 15 ? "success" : "info",
     });
   }
@@ -263,7 +264,7 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Leaf",
       title: "T-1 vs T-2: Treatment Arm Comparison",
-      body: `T-1 (${t1.farmers.length} legacy farmers, $${Math.round(t1.avgIncome).toLocaleString()}/yr) ${Math.abs(incomeDiff) > 5 ? (incomeDiff > 0 ? `earns ${incomeDiff.toFixed(0)}% more than` : `earns ${Math.abs(incomeDiff).toFixed(0)}% less than`) : "is comparable to"} T-2 (${t2.farmers.length} new intake, $${Math.round(t2.avgIncome).toLocaleString()}/yr).${t1Advantages.length ? ` T-1 leads in: ${t1Advantages.join(", ")}.` : ""}${t2Advantages.length ? ` T-2 leads in: ${t2Advantages.join(", ")}.` : ""}`,
+      body: `T-1 (${t1.farmers.length} legacy farmers, ${formatMoney(t1.avgIncome)}/yr) ${Math.abs(incomeDiff) > 5 ? (incomeDiff > 0 ? `earns ${incomeDiff.toFixed(0)}% more than` : `earns ${Math.abs(incomeDiff).toFixed(0)}% less than`) : "is comparable to"} T-2 (${t2.farmers.length} new intake, ${formatMoney(t2.avgIncome)}/yr).${t1Advantages.length ? ` T-1 leads in: ${t1Advantages.join(", ")}.` : ""}${t2Advantages.length ? ` T-2 leads in: ${t2Advantages.join(", ")}.` : ""}`,
       severity: "info",
     });
   }
@@ -312,7 +313,7 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Leaf",
       title: "T-1 vs Control: unadjusted difference in means",
-      body: `T-1 (n=${t1.farmers.length}) mean net income is ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% higher` : `${Math.abs(incomeDiff).toFixed(0)}% lower`} than Control (n=${ctrl.farmers.length}): $${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr. LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
+      body: `T-1 (n=${t1.farmers.length}) mean net income is ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% higher` : `${Math.abs(incomeDiff).toFixed(0)}% lower`} than Control (n=${ctrl.farmers.length}): ${formatMoney(t1.avgIncome)} vs ${formatMoney(ctrl.avgIncome)}/yr. LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
       severity: incomeDiff > 10 ? "success" : incomeDiff > 0 ? "info" : "warning",
     });
   }
@@ -350,7 +351,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       type: "anomaly",
       icon: "AlertTriangle",
       title: `${neediest.label}: Highest Priority for Intervention`,
-      body: `${neediest.farmers.length} farmers, ${neediest.belowLIBPct.toFixed(0)}% below LIB (${belowCount} households). Avg income $${Math.round(neediest.avgIncome).toLocaleString()}/yr. GAP adoption: ${neediest.gapAdoptPct.toFixed(0)}%, FPC membership: ${neediest.fpcPct.toFixed(0)}%. Focus: ${neediest.gapAdoptPct < overallGAPPct ? "training + GAP expansion" : neediest.fpcPct < 20 ? "FPC enrollment + market linkages" : "income diversification"}.`,
+      body: `${neediest.farmers.length} farmers, ${neediest.belowLIBPct.toFixed(0)}% below LIB (${belowCount} households). Avg income ${formatMoney(neediest.avgIncome)}/yr. GAP adoption: ${neediest.gapAdoptPct.toFixed(0)}%, FPC membership: ${neediest.fpcPct.toFixed(0)}%. Focus: ${neediest.gapAdoptPct < overallGAPPct ? "training + GAP expansion" : neediest.fpcPct < 20 ? "FPC enrollment + market linkages" : "income diversification"}.`,
       severity: "warning",
     });
   }
@@ -372,7 +373,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Users",
       title: `${better.label} vs ${worse.label}: unadjusted income difference`,
-      body: `${better.label} (${better.farmers.length} farmers) averages $${Math.round(better.avgIncome).toLocaleString()}/yr — ${pctDiff.toFixed(0)}% more than ${worse.label} ($${Math.round(worse.avgIncome).toLocaleString()}/yr). LIB attainment: ${better.aboveLIBPct.toFixed(0)}% vs ${worse.aboveLIBPct.toFixed(0)}%.${farmSizeNote} The groups differ in composition; the midline report's matched estimates, not this difference, attribute income to the programme.`,
+      body: `${better.label} (${better.farmers.length} farmers) averages ${formatMoney(better.avgIncome)}/yr — ${pctDiff.toFixed(0)}% more than ${worse.label} (${formatMoney(worse.avgIncome)}/yr). LIB attainment: ${better.aboveLIBPct.toFixed(0)}% vs ${worse.aboveLIBPct.toFixed(0)}%.${farmSizeNote} The groups differ in composition; the midline report's matched estimates, not this difference, attribute income to the programme.`,
       severity: pctDiff > 15 ? "success" : "info",
     });
   }
@@ -403,7 +404,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       type: "highlight",
       icon: "Star",
       title: "T-1 vs Control (reference, unadjusted)",
-      body: `T-1 mean net income is ${premium > 0 ? `${premium.toFixed(0)}% higher` : `${Math.abs(premium).toFixed(0)}% lower`} than the Control group's ($${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr). GAP adoption: ${t1.gapAdoptPct.toFixed(0)}% (T-1) vs ${ctrl.gapAdoptPct.toFixed(0)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
+      body: `T-1 mean net income is ${premium > 0 ? `${premium.toFixed(0)}% higher` : `${Math.abs(premium).toFixed(0)}% lower`} than the Control group's (${formatMoney(t1.avgIncome)} vs ${formatMoney(ctrl.avgIncome)}/yr). GAP adoption: ${t1.gapAdoptPct.toFixed(0)}% (T-1) vs ${ctrl.gapAdoptPct.toFixed(0)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
       severity: premium > 10 ? "success" : premium > 0 ? "info" : "warning",
     });
   }
@@ -437,7 +438,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       type: "comparison",
       icon: "Users",
       title: `${lowFpcGroup.label}: FPC Enrollment Gap`,
-      body: `Only ${lowFpcGroup.fpcPct.toFixed(0)}% of ${lowFpcGroup.farmers.length} farmers in ${lowFpcGroup.label} are FPC members.${fpcBenefit != null && fpcBenefit > 0 ? ` Members earn ${fpcBenefit.toFixed(0)}% more ($${Math.round(fpcAvg!).toLocaleString()} vs $${Math.round(nonFpcAvg!).toLocaleString()}/yr).` : ""} Expanding FPC access could improve collective bargaining and market linkages.`,
+      body: `Only ${lowFpcGroup.fpcPct.toFixed(0)}% of ${lowFpcGroup.farmers.length} farmers in ${lowFpcGroup.label} are FPC members.${fpcBenefit != null && fpcBenefit > 0 ? ` Members earn ${fpcBenefit.toFixed(0)}% more (${formatMoney(fpcAvg!)} vs ${formatMoney(nonFpcAvg!)}/yr).` : ""} Expanding FPC access could improve collective bargaining and market linkages.`,
       severity: fpcBenefit != null && fpcBenefit > 15 ? "success" : "info",
     });
   }

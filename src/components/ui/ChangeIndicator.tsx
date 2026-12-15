@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatDisplayMoney, formatPercent, formatNumber } from "@/lib/utils/formatters";
 
 interface ChangeIndicatorProps {
+  /** For format "currency" the value is already in the display currency (use moneyDiff for a baseline→midline change) */
   value: number;
   format?: "percent" | "currency" | "number" | "index";
   higherIsBetter?: boolean;
@@ -43,7 +44,7 @@ export default function ChangeIndicator({
       case "percent":
         return formatPercent(abs);
       case "currency":
-        return formatUSD(abs);
+        return formatDisplayMoney(abs);
       case "index":
         return abs.toFixed(2);
       default:

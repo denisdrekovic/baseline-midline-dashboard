@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { setDisplayCurrency, type DisplayCurrency } from "@/lib/utils/formatters";
 
-export type CurrencyOption = "USD" | "INR" | "EUR";
+export type CurrencyOption = DisplayCurrency;
 export type AreaUnitOption = "Acres" | "Hectares" | "Bigha";
 
 interface SettingsState {
@@ -19,8 +20,10 @@ interface SettingsContextValue extends SettingsState {
 
 const STORAGE_KEY = "shubhminth-settings";
 
+const CURRENCY_OPTIONS: CurrencyOption[] = ["INR", "USD"];
+
 const DEFAULTS: SettingsState = {
-  currency: "USD",
+  currency: "INR",
   areaUnit: "Acres",
   defaultRegion: "All Regions",
 };
@@ -36,12 +39,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SettingsState>(DEFAULTS);
   const [hydrated, setHydrated] = useState(false);
 
+  // Written during render, not in an effect, so children formatting money in
+  // the same render pass already see the chosen currency.
+  setDisplayCurrency(state.currency);
+
   // Hydrate from localStorage on mount
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<SettingsState>;
+        // Older builds stored a third option (EUR); fall back to the default for anything unknown.
+        if (parsed.currency && !CURRENCY_OPTIONS.includes(parsed.currency)) delete parsed.currency;
         setState((prev) => ({ ...prev, ...parsed }));
       }
     } catch {

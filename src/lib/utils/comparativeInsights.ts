@@ -8,6 +8,7 @@
 
 import type { Farmer, Insight, ProjectGroup } from "../data/types";
 import { isAboveLIB } from "./statistics";
+import { moneyDiff, moneyPctChange, formatDisplayMoneyCompact, formatMoneyCompact, formatMoney } from "./formatters";
 
 /* ── helpers ─────────────────────────────────────────────── */
 function avg(arr: number[]): number {
@@ -19,16 +20,12 @@ function pct(n: number, d: number): number {
 function delta(b: number, m: number): number {
   return m - b;
 }
-function pctChange(b: number, m: number): number {
-  return b !== 0 ? ((m - b) / Math.abs(b)) * 100 : 0;
-}
 function fmtPct(v: number): string {
   return `${v >= 0 ? "+" : ""}${v.toFixed(1)}pp`;
 }
-function fmtUsd(v: number): string {
-  const sign = v >= 0 ? "+" : "";
-  if (Math.abs(v) >= 1000) return `${sign}$${(v / 1000).toFixed(1)}k`;
-  return `${sign}$${Math.round(v)}`;
+/** A signed money change already in the display currency (see moneyDiff) */
+function fmtMoneyDelta(v: number): string {
+  return `${v >= 0 ? "+" : ""}${formatDisplayMoneyCompact(v)}`;
 }
 function fmtPctChg(v: number): string {
   return `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -110,16 +107,17 @@ export function generateComparativeInsights(
     const cIncB = avg(cBF.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v)));
     const cIncM = avg(cMF.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v)));
 
-    const didEffect = (tIncM - tIncB) - (cIncM - cIncB);
+    const didEffectUsd = (tIncM - tIncB) - (cIncM - cIncB);
 
-    if (Math.abs(didEffect) > 50) {
+    if (Math.abs(didEffectUsd) > 50) {
+      const didEffect = moneyDiff(tIncB, tIncM) - moneyDiff(cIncB, cIncM);
       const positive = didEffect > 0;
-      const didLabel = `${positive ? "+" : "-"}${fmtUsd(Math.abs(didEffect)).replace("+", "")}`;
+      const didLabel = fmtMoneyDelta(didEffect);
       insights.push({
         type: "comparison",
         icon: positive ? "TrendingUp" : "AlertTriangle",
         title: `${tGroup} vs Control: unadjusted difference in differences ${didLabel}`,
-        body: `${tGroup} mean net income is ${fmtUsd(tIncM).replace("+", "")} in the midline sample against ${fmtUsd(tIncB).replace("+", "")} at baseline; Control is ${fmtUsd(cIncM).replace("+", "")} against ${fmtUsd(cIncB).replace("+", "")}. The unadjusted difference in differences is ${didLabel}; the midline report's matched comparison, not this figure, estimates the programme effect.`,
+        body: `${tGroup} mean net income is ${formatMoney(tIncM, "midline")} in the midline sample against ${formatMoney(tIncB, "baseline")} at baseline; Control is ${formatMoney(cIncM, "midline")} against ${formatMoney(cIncB, "baseline")}. The unadjusted difference in differences is ${didLabel}; the midline report's matched comparison, not this figure, estimates the programme effect.`,
         severity: positive ? "success" : "warning",
         priority: 85,
       });
@@ -129,14 +127,14 @@ export function generateComparativeInsights(
   /* ── 3. Income changes ────────────────────────────────── */
   const bInc = avg(baselineFarmers.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v)));
   const mInc = avg(midlineFarmers.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v)));
-  const incChange = pctChange(bInc, mInc);
+  const incChange = moneyPctChange(bInc, mInc);
 
   if (Math.abs(incChange) > 2) {
     insights.push({
       type: "trend",
       icon: incChange > 0 ? "TrendingUp" : "AlertTriangle",
       title: `Average income ${incChange > 0 ? "up" : "down"} ${fmtPctChg(incChange)}`,
-      body: `Average net income moved from ${fmtUsd(bInc).replace("+", "")} to ${fmtUsd(mInc).replace("+", "")} per farmer. ${Math.abs(incChange) > 15 ? "This is a substantial shift." : ""}`,
+      body: `Average net income moved from ${formatMoneyCompact(bInc, "baseline")} to ${formatMoneyCompact(mInc, "midline")} per farmer. ${Math.abs(incChange) > 15 ? "This is a substantial shift." : ""}`,
       severity: incChange > 0 ? "success" : "warning",
       priority: 70,
     });

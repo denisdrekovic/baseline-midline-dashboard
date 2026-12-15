@@ -12,7 +12,7 @@ import {
   type ComparisonKPI,
   type GroupComparison,
 } from "@/lib/utils/comparison";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, formatDisplayMoneyCompact, toDisplayMoney, moneyDiff, moneyPctChange, moneyCode, formatPercent, formatNumber } from "@/lib/utils/formatters";
 import { PROJECT_COLORS, CROP_NAMES, CROP_COLORS } from "@/lib/data/constants";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import type { ProjectGroup } from "@/lib/data/types";
@@ -38,7 +38,7 @@ interface OverviewComparativeProps {
 
 function fmtKPI(kpi: ComparisonKPI): string {
   switch (kpi.format) {
-    case "currency": return formatUSD(kpi.midlineValue);
+    case "currency": return formatMoney(kpi.midlineValue, "midline");
     case "percent": return formatPercent(kpi.midlineValue);
     default: return kpi.midlineValue.toFixed(2);
   }
@@ -100,10 +100,12 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           label: def.label,
           baseline: bVal,
           midline: mVal,
-          change: mVal - bVal,
+          change: def.format === "currency" ? moneyDiff(bVal, mVal) : mVal - bVal,
           format: def.format as "percent" | "currency" | "number" | "index",
           higherIsBetter: def.higherIsBetter,
-          pctChange: bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0,
+          pctChange: def.format === "currency"
+            ? moneyPctChange(bVal, mVal)
+            : bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0,
         };
       }).filter(Boolean) as {
         metric: string; label: string; baseline: number; midline: number;
@@ -205,14 +207,15 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         ];
         const fmt =
           k.format === "currency"
-            ? (v: number) => formatUSD(v)
+            ? (v: number) => formatDisplayMoney(v)
             : k.format === "percent"
             ? (v: number) => formatPercent(v)
             : (v: number) => v.toFixed(2);
+        const isMoney = k.format === "currency";
         return {
           label: k.label.replace(/ Index| Rate| Dependency/g, "").slice(0, 18),
-          start: k.baseline,
-          end: k.midline,
+          start: isMoney ? toDisplayMoney(k.baseline, "baseline") : k.baseline,
+          end: isMoney ? toDisplayMoney(k.midline, "midline") : k.midline,
           color: palette[i % palette.length],
           formatter: fmt,
         };
@@ -235,8 +238,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         key: g,
         label: g === "T-1" ? "Treatment 1" : g === "T-2" ? "Treatment 2" : "Control",
         color: PROJECT_COLORS[g],
-        baseline: kpi?.baselineValue ?? 0,
-        midline: kpi?.midlineValue ?? 0,
+        baseline: toDisplayMoney(kpi?.baselineValue ?? 0, "baseline"),
+        midline: toDisplayMoney(kpi?.midlineValue ?? 0, "midline"),
         showCounterfactual: g !== "Control",
       };
     });
@@ -246,10 +249,12 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
   const distributionData = useMemo(() => {
     const bIncomes = bFiltered
       .map((f) => f.totalNetIncomeUsd)
-      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000);
+      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000)
+      .map((v) => toDisplayMoney(v, "baseline"));
     const mIncomes = mFiltered
       .map((f) => f.totalNetIncomeUsd)
-      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000);
+      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000)
+      .map((v) => toDisplayMoney(v, "midline"));
     return [
       { key: "baseline", label: "Baseline", color: "var(--text-tertiary)", values: bIncomes },
       { key: "midline", label: "Midline", color: "#00A17D", values: mIncomes },
@@ -320,7 +325,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
   }, [bFiltered, mFiltered]);
 
   const cropIncomeDumbbell = useMemo(
-    () => cropSummary.map((c) => ({ label: c.name, baseline: c.baseline, midline: c.midline, color: c.color })),
+    () => cropSummary.map((c) => ({ label: c.name, baseline: toDisplayMoney(c.baseline, "baseline"), midline: toDisplayMoney(c.midline, "midline"), color: c.color })),
     [cropSummary]
   );
 
@@ -409,9 +414,9 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         delay={0.05}
         tableData={parallelTrendsData.map((g) => ({
           Group: g.label,
-          Baseline: formatUSD(g.baseline),
-          Midline: formatUSD(g.midline),
-          Change: formatUSD(g.midline - g.baseline),
+          Baseline: formatDisplayMoney(g.baseline),
+          Midline: formatDisplayMoney(g.midline),
+          Change: formatDisplayMoney(g.midline - g.baseline),
           "Change (%)": g.baseline !== 0 ? `${(((g.midline - g.baseline) / Math.abs(g.baseline)) * 100).toFixed(1)}%` : "\u2014",
         }))}
       >
@@ -419,8 +424,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           groups={parallelTrendsData}
           controlKey="Control"
           height={280}
-          yAxisFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
-          tooltipUnit="USD"
+          yAxisFormatter={(v) => formatDisplayMoneyCompact(v)}
+          tooltipUnit={moneyCode()}
           tooltipTitle="Median Income"
         />
         <MethodNote
@@ -513,21 +518,21 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             },
             {
               Statistic: "Median",
-              Baseline: formatUSD(distributionData[0].values.sort((a, b) => a - b)[Math.floor(distributionData[0].values.length / 2)] ?? 0),
-              Midline: formatUSD(distributionData[1].values.sort((a, b) => a - b)[Math.floor(distributionData[1].values.length / 2)] ?? 0),
+              Baseline: formatDisplayMoney(distributionData[0].values.sort((a, b) => a - b)[Math.floor(distributionData[0].values.length / 2)] ?? 0),
+              Midline: formatDisplayMoney(distributionData[1].values.sort((a, b) => a - b)[Math.floor(distributionData[1].values.length / 2)] ?? 0),
             },
             {
               Statistic: "Mean",
-              Baseline: formatUSD(distributionData[0].values.reduce((a, b) => a + b, 0) / (distributionData[0].values.length || 1)),
-              Midline: formatUSD(distributionData[1].values.reduce((a, b) => a + b, 0) / (distributionData[1].values.length || 1)),
+              Baseline: formatDisplayMoney(distributionData[0].values.reduce((a, b) => a + b, 0) / (distributionData[0].values.length || 1)),
+              Midline: formatDisplayMoney(distributionData[1].values.reduce((a, b) => a + b, 0) / (distributionData[1].values.length || 1)),
             },
           ]}
         >
           <DistributionShiftChart
             series={distributionData}
             height={240}
-            xLabel="Net Income (USD)"
-            xAxisFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
+            xLabel={`Net Income (${moneyCode()})`}
+            xAxisFormatter={(v) => formatDisplayMoneyCompact(v)}
             showMedians
             showShiftAnnotation
           />
@@ -562,16 +567,16 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             subtitle="Baseline → Midline"
             tableData={cropSummary.map((c) => ({
               Crop: c.name,
-              Baseline: formatUSD(c.baseline),
-              Midline: formatUSD(c.midline),
-              Change: formatUSD(c.midline - c.baseline),
+              Baseline: formatMoney(c.baseline, "baseline"),
+              Midline: formatMoney(c.midline, "midline"),
+              Change: formatDisplayMoney(moneyDiff(c.baseline, c.midline)),
               "B Growers": c.bGrowers,
               "M Growers": c.mGrowers,
             }))}
           >
             <DumbbellChart
               rows={cropIncomeDumbbell}
-              formatter={(v) => formatUSD(v)}
+              formatter={(v) => formatDisplayMoney(v)}
               height={cropIncomeDumbbell.length * 44 + 24}
             />
           </ChartContainer>
@@ -603,9 +608,9 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         tableData={heatmapCells.map((c) => ({
           Metric: c.label,
           Group: c.group,
-          Baseline: c.format === "currency" ? formatUSD(c.baselineValue) : c.format === "percent" ? formatPercent(c.baselineValue) : c.baselineValue.toFixed(2),
-          Midline: c.format === "currency" ? formatUSD(c.midlineValue) : c.format === "percent" ? formatPercent(c.midlineValue) : c.midlineValue.toFixed(2),
-          Change: c.format === "currency" ? formatUSD(c.absoluteChange) : c.format === "percent" ? formatPercent(c.absoluteChange) : c.absoluteChange.toFixed(2),
+          Baseline: c.format === "currency" ? formatMoney(c.baselineValue, "baseline") : c.format === "percent" ? formatPercent(c.baselineValue) : c.baselineValue.toFixed(2),
+          Midline: c.format === "currency" ? formatMoney(c.midlineValue, "midline") : c.format === "percent" ? formatPercent(c.midlineValue) : c.midlineValue.toFixed(2),
+          Change: c.format === "currency" ? formatDisplayMoney(c.absoluteChange) : c.format === "percent" ? formatPercent(c.absoluteChange) : c.absoluteChange.toFixed(2),
           "% Change": `${c.percentChange > 0 ? "+" : ""}${c.percentChange.toFixed(1)}%`,
         }))}
       >

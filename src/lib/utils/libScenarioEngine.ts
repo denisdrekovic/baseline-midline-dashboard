@@ -22,6 +22,7 @@
 import type { Farmer } from "../data/types";
 import type { ComparisonInsights } from "./comparisonInsights";
 import { mean, median } from "./statistics";
+import { formatMoney } from "./formatters";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -452,8 +453,8 @@ export const LIB_METHODOLOGY: {
   {
     parameter: "LIB Benchmark",
     elasticity: "N/A (target line)",
-    maxEffect: `$${LIB_2024.toLocaleString()} → ~$${Math.round(LIB_2024 * Math.pow(1 + LIB_INFLATION_RATE, 6)).toLocaleString()}`,
-    mechanism: `Baseline LIB (2024): $${LIB_2024.toLocaleString()}. Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year), matching the Annual Lock basis per Mars KPI guidance. Rising benchmark makes the target harder each year.`,
+    maxEffect: `${formatMoney(LIB_2024)} → ~${formatMoney(LIB_2024 * Math.pow(1 + LIB_INFLATION_RATE, 6))}`,
+    mechanism: `Baseline LIB (2024): ${formatMoney(LIB_2024)}. Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year), matching the Annual Lock basis per Mars KPI guidance. Rising benchmark makes the target harder each year.`,
     source: "India CPI (Mars KPI guidance)",
     sourceUrl: null,
   },
@@ -1435,7 +1436,7 @@ export function downloadScenarioExcel(
     const kpis = [
       { label: "Total Farmers", value: summary.totalFarmers.toLocaleString(), bg: BRAND.lightPurple },
       { label: "% Above LIB", value: `${summary.totalPctAboveLIB.toFixed(1)}%`, bg: BRAND.lightGreen },
-      { label: "Avg Income", value: `$${Math.round(summary.totalAvgIncome).toLocaleString()}`, bg: BRAND.lightGold },
+      { label: "Avg Income", value: `${formatMoney(summary.totalAvgIncome)}`, bg: BRAND.lightGold },
       { label: "Moved Above LIB", value: `+${summary.totalMovedAboveLIB.toLocaleString()}`, bg: BRAND.lightGreen },
     ];
 
@@ -1468,7 +1469,7 @@ export function downloadScenarioExcel(
     // Baseline comparison row
     ws1.mergeCells(r, 1, r, 8);
     const baseLine = ws1.getCell(r, 1);
-    baseLine.value = `Anchor round (${anchorYear}): ${result.baselinePctAboveLIB.toFixed(1)}% above LIB • ${result.baselineTotalFarmers.toLocaleString()} farmers • LIB benchmark $${Math.round(result.yearlyResults[0]?.lib ?? LIB_2024).toLocaleString()} → $${Math.round(summary.lib).toLocaleString()} (${scenario.targetYear})`;
+    baseLine.value = `Anchor round (${anchorYear}): ${result.baselinePctAboveLIB.toFixed(1)}% above LIB • ${result.baselineTotalFarmers.toLocaleString()} farmers • LIB benchmark ${formatMoney(result.yearlyResults[0]?.lib ?? LIB_2024)} → ${formatMoney(summary.lib)} (${scenario.targetYear})`;
     baseLine.font = mutedFont;
     baseLine.alignment = { horizontal: "center" };
     r++;
@@ -1576,15 +1577,15 @@ export function downloadScenarioExcel(
     result.yearlyResults.forEach((yr, i) => {
       addBodyRow(ws2, r2, [
         yr.year,
-        `$${Math.round(yr.lib).toLocaleString()}`,
+        `${formatMoney(yr.lib)}`,
         yr.t1TotalFarmers.toLocaleString(),
         `${yr.t1PctAboveLIB.toFixed(1)}%`,
-        `$${Math.round(yr.t1AvgIncome).toLocaleString()}`,
+        `${formatMoney(yr.t1AvgIncome)}`,
         yr.t2TotalFarmers.toLocaleString(),
         yr.t2TotalFarmers > 0 || yr.t2PctAboveLIB > 0 ? `${yr.t2PctAboveLIB.toFixed(1)}%` : "—",
-        yr.t2TotalFarmers > 0 || yr.t2AvgIncome > 0 ? `$${Math.round(yr.t2AvgIncome).toLocaleString()}` : "—",
+        yr.t2TotalFarmers > 0 || yr.t2AvgIncome > 0 ? `${formatMoney(yr.t2AvgIncome)}` : "—",
         `${yr.totalPctAboveLIB.toFixed(1)}%`,
-        `$${Math.round(yr.totalAvgIncome).toLocaleString()}`,
+        `${formatMoney(yr.totalAvgIncome)}`,
       ], { altRow: i % 2 === 1 });
 
       // Highlight the target year row
@@ -1610,12 +1611,12 @@ export function downloadScenarioExcel(
       r2++;
 
       result.cropContributions.forEach((cc, i) => {
-        const changeStr = cc.change >= 0 ? `+$${Math.round(cc.change).toLocaleString()}` : `-$${Math.round(Math.abs(cc.change)).toLocaleString()}`;
+        const changeStr = cc.change >= 0 ? `+${formatMoney(cc.change)}` : `-${formatMoney(Math.abs(cc.change))}`;
         const pctStr = cc.changePercent >= 0 ? `+${cc.changePercent.toFixed(1)}%` : `${cc.changePercent.toFixed(1)}%`;
         addBodyRow(ws2, r2, [
           CROP_DISPLAY[cc.crop] || cc.crop,
-          `$${Math.round(cc.baselineIncome).toLocaleString()}`,
-          `$${Math.round(cc.projectedIncome).toLocaleString()}`,
+          `${formatMoney(cc.baselineIncome)}`,
+          `${formatMoney(cc.projectedIncome)}`,
           changeStr,
           pctStr,
           cc.growerCount.toLocaleString(),
@@ -1950,12 +1951,12 @@ export function downloadComparisonExcel(
     { label: "% Above LIB", key: "totalPctAboveLIB", fmt: (v) => v.toFixed(1) + "%" },
     { label: "# Above LIB", key: "totalAboveLIB", fmt: (v) => v.toLocaleString() },
     { label: "Moved Above LIB", key: "totalMovedAboveLIB", fmt: (v) => "+" + v.toLocaleString() },
-    { label: "Avg Income", key: "totalAvgIncome", fmt: (v) => "$" + Math.round(v).toLocaleString() },
-    { label: "Avg LIB Gap", key: "totalAvgLIBGap", fmt: (v) => "$" + Math.round(v).toLocaleString() },
+    { label: "Avg Income", key: "totalAvgIncome", fmt: (v) => formatMoney(v) },
+    { label: "Avg LIB Gap", key: "totalAvgLIBGap", fmt: (v) => formatMoney(v) },
     { label: "T1 % Above LIB", key: "t1PctAboveLIB", fmt: (v) => v.toFixed(1) + "%" },
     { label: "T2 % Above LIB", key: "t2PctAboveLIB", fmt: (v) => v.toFixed(1) + "%" },
-    { label: "T1 Avg Income", key: "t1AvgIncome", fmt: (v) => "$" + Math.round(v).toLocaleString() },
-    { label: "T2 Avg Income", key: "t2AvgIncome", fmt: (v) => "$" + Math.round(v).toLocaleString() },
+    { label: "T1 Avg Income", key: "t1AvgIncome", fmt: (v) => formatMoney(v) },
+    { label: "T2 Avg Income", key: "t2AvgIncome", fmt: (v) => formatMoney(v) },
   ];
 
   for (const row of kpiRows) {
@@ -2018,13 +2019,13 @@ export function downloadComparisonExcel(
     const vals: (string | number)[] = [years[yi].toString()];
     // LIB from first result
     const firstYr = results[0]?.result.yearlyResults[yi];
-    vals.push(firstYr ? "$" + Math.round(firstYr.lib).toLocaleString() : "—");
+    vals.push(firstYr ? formatMoney(firstYr.lib) : "—");
 
     for (const sr of results) {
       const yr = sr.result.yearlyResults[yi] ?? sr.result.yearlyResults.at(-1);
       if (yr) {
         vals.push(yr.totalPctAboveLIB.toFixed(1) + "%");
-        vals.push("$" + Math.round(yr.totalAvgIncome).toLocaleString());
+        vals.push(formatMoney(yr.totalAvgIncome));
       } else {
         vals.push("—", "—");
       }

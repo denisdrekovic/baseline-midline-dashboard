@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Heart } from "lucide-react";
-import { formatUSD } from "@/lib/utils/formatters";
+import { formatUSD, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { GENDER_COLORS, womenQuestionLabels } from "@/lib/data/constants";
 import { useData } from "@/providers/DataProvider";
 import type { Farmer } from "@/lib/data/types";
@@ -265,7 +265,7 @@ export default function WomenEmpowermentSection({ data }: Props) {
       { Metric: "Income Contributors %", Value: +women.contributorPct.toFixed(1) },
       { Metric: "Business Interest %", Value: +women.interestedPct.toFixed(1) },
       { Metric: "Confident to Start Business %", Value: +women.confidentPct.toFixed(1) },
-      { Metric: "Avg Women's Income (USD)", Value: +women.avgWomenIncome.toFixed(2) },
+      { Metric: `Avg Women's Income (${moneyCode()})`, Value: +toDisplayMoney(women.avgWomenIncome).toFixed(2) },
       { Metric: "Avg Hours Household", Value: +women.avgHoursHousehold.toFixed(1) },
       { Metric: "Avg Hours Livestock", Value: +women.avgHoursLivestock.toFixed(1) },
       { Metric: "Avg Hours Income Gen.", Value: +women.avgHoursIncome.toFixed(1) },

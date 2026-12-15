@@ -5,7 +5,7 @@ import { Target, Sprout, Wrench, Landmark, Heart, Droplets, Scale } from "lucide
 import type { Farmer, MidlineExtras } from "@/lib/data/types";
 import { PROJECT_COLORS, PROJECT_SHORT, GENDER_COLORS } from "@/lib/data/constants";
 import { getRoundDef } from "@/lib/data/round-config";
-import { formatNumber } from "@/lib/utils/formatters";
+import { formatMoneyFromInr, formatNumber } from "@/lib/utils/formatters";
 import { median } from "@/lib/utils/statistics";
 import { useMidlineExtras } from "@/hooks/useMidlineExtras";
 import {
@@ -394,9 +394,9 @@ export default function MidlineSection({ data }: Props) {
           <>
             <div className="grid grid-cols-2 gap-x-4 px-1">
               <StatRow label="Median mint yield" value={`${mint.medianYield.toFixed(0)} kg/acre`} color="#00CCCC" />
-              <StatRow label="Median oil price" value={`₹${formatNumber(Math.round(mint.medianPrice))}/kg`} color="#FFB703" />
+              <StatRow label="Median oil price" value={`${formatMoneyFromInr(mint.medianPrice, "midline")}/kg`} color="#FFB703" />
               <StatRow label="Sold any oil to an FPC" value={pctFmt(mint.fpcSellers)} color="#219EBC" />
-              <StatRow label="FPC price vs other buyers" value={`${mint.fpcPremium >= 0 ? "+" : ""}₹${mint.fpcPremium.toFixed(0)}/kg`} sub="sold to both" />
+              <StatRow label="FPC price vs other buyers" value={`${mint.fpcPremium >= 0 ? "+" : ""}${formatMoneyFromInr(mint.fpcPremium, "midline")}/kg`} sub="sold to both" />
             </div>
             <SubChart title="Mint yield by group (kg/acre)" tableData={groupTable(mint.table)}
               expandedContent={<MiniGroupedBarChart data={mint.table} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Mint economics" />}>
@@ -495,8 +495,8 @@ export default function MidlineSection({ data }: Props) {
               <StatRow label="2024 benchmark held constant" value={pctFmt(lib.constant2024)} sub="USD 5,439 for six, by size" />
               <StatRow label="2022 benchmark at 2026 prices" value={pctFmt(lib.adjusted2022)} sub="INR 494,270 for six, by size" />
               <StatRow label="Provisional figure used before 2 Dec" value={pctFmt(lib.provisional2026)} color="#FFB703" sub="USD 5,996 for six, by size" />
-              <StatRow label="Median gap of those below" value={`INR ${formatNumber(Math.round(lib.medianGapInr))}`} color="#FB8500" />
-              <StatRow label="Median household benchmark" value={`INR ${formatNumber(Math.round(lib.medianHouseholdLibInr))}`} sub="2026, by size" />
+              <StatRow label="Median gap of those below" value={formatMoneyFromInr(lib.medianGapInr, "midline")} color="#FB8500" />
+              <StatRow label="Median household benchmark" value={formatMoneyFromInr(lib.medianHouseholdLibInr, "midline")} sub="2026, by size" />
             </div>
             <SubChart title="Share above the benchmark, by group (%)" tableData={groupTable(lib.byGroupRows)}
               expandedContent={<MiniGroupedBarChart data={lib.byGroupRows.slice(0, 5)} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Living income readings" />}>

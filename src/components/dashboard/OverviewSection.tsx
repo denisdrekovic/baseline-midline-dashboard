@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Users, Zap, TrendingUp, AlertTriangle, Lightbulb } from "lucide-react";
 import { isAboveLIB, median } from "@/lib/utils/statistics";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatMoney } from "@/lib/utils/formatters";
 import type { Farmer } from "@/lib/data/types";
 
 /* — Mini analytics section components — */
@@ -72,7 +72,7 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
     if (avgDailyPC > 0 && avgDailyPC < 2.15) {
       findings.push({
         icon: "warning",
-        text: `Average daily per-capita income is $${avgDailyPC.toFixed(2)} — below the $2.15 extreme poverty threshold.`,
+        text: `Average daily per-capita income is ${formatMoney(avgDailyPC, undefined, 2)} — below the ${formatMoney(2.15, undefined, 2)} extreme poverty threshold.`,
       });
     }
 
