@@ -26,7 +26,7 @@ import { renderMarkdown } from "@/components/analytics/AnalyticsChatMarkdown";
 /* ── Quick questions for analytics ── */
 const QUICK_QUESTIONS = [
   { icon: TrendingUp, label: "Key findings", q: "What are the key findings from baseline to midline?" },
-  { icon: FlaskConical, label: "Treatment effects", q: "What are the treatment effects? Did the program work?" },
+  { icon: FlaskConical, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
   { icon: DollarSign, label: "Income analysis", q: "How has income changed from baseline to midline?" },
   { icon: Target, label: "LIB progress", q: "How is the Living Income Benchmark progressing?" },
   { icon: Heart, label: "Women's empowerment", q: "How has women's empowerment changed?" },
@@ -57,7 +57,7 @@ export default function ComparativeAnalyticsChatTab({ baselineFarmers, midlineFa
       hasInit.current = true;
       setMessages([{
         role: "assistant",
-        content: `**Analytics** — Comparative Analysis\n\nI can provide deep analysis of baseline → midline changes, treatment effects, and strategic recommendations.\n\nI'm working with **${formatNumber(baselineFarmers.length)} baseline** and **${formatNumber(midlineFarmers.length)} midline** farmers.\n\nPick a question below or ask your own.`,
+        content: `**Analytics** — Comparative Analysis\n\nI can provide deep analysis of baseline → midline changes, the unadjusted differences between rounds, and strategic recommendations.\n\nI'm working with **${formatNumber(baselineFarmers.length)} baseline** and **${formatNumber(midlineFarmers.length)} midline** farmers.\n\nPick a question below or ask your own.`,
       }]);
     }
   }, [baselineFarmers.length, midlineFarmers.length]);
@@ -207,7 +207,7 @@ export default function ComparativeAnalyticsChatTab({ baselineFarmers, midlineFa
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about baseline → midline progress, treatment effects, recommendations..."
+            placeholder="Ask about baseline → midline progress, differences between rounds, recommendations..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--text-tertiary)]"
             style={{ color: "var(--text-primary)" }}
             aria-label="Ask about comparative analysis"

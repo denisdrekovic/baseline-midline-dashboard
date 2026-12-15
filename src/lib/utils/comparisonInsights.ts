@@ -197,12 +197,12 @@ export function generateComparisonInsights(
   for (const sr of others) {
     const s = sr.result.summary;
 
-    // Risk: T2 regression
+    // Risk: T2 below the BAU projection
     if (bauSummary && s.t2PctAboveLIB < bauSummary.t2PctAboveLIB) {
       riskFactors.push({
-        id: `risk-t2-regression-${sr.params.name}`,
-        title: "T2 Regression Risk",
-        description: `${sr.params.name} shows T2 farmers at ${formatPercent(s.t2PctAboveLIB)} above LIB, which is ${formatPercent(bauSummary.t2PctAboveLIB - s.t2PctAboveLIB, 1)} below the BAU baseline. This strategy may negatively impact T2 outcomes.`,
+        id: `risk-t2-below-bau-${sr.params.name}`,
+        title: "T2 Below BAU Projection",
+        description: `${sr.params.name} shows T2 farmers at ${formatPercent(s.t2PctAboveLIB)} above LIB, which is ${formatPercent(bauSummary.t2PctAboveLIB - s.t2PctAboveLIB, 1)} below the BAU projection for T2.`,
         category: "risk",
         severity: "high",
         scenarioName: sr.params.name,
@@ -227,7 +227,7 @@ export function generateComparisonInsights(
       riskFactors.push({
         id: `risk-declining-${sr.params.name}`,
         title: "Declining Trajectory",
-        description: `${sr.params.name} shows a declining trend in % households above LIB in later years. Gains may not be sustained over the full projection period.`,
+        description: `${sr.params.name} shows a declining trend in % households above LIB in later years, so the projection does not hold its early gains over the full period.`,
         category: "risk",
         severity: "medium",
         scenarioName: sr.params.name,

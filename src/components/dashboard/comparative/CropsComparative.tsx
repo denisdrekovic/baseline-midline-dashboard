@@ -806,7 +806,7 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           <MethodNote
             summary="Heatmap matrix: colour intensity encodes % change (midline ÷ baseline − 1). Green = improvement, red = decline (reversed for expenses). Grey = insufficient baseline data."
             caveats={[
-              "Pre-post descriptive comparison — does not control for secular trends, weather, or confounders. See Overview tab for DiD causal estimates.",
+              "Pre-post descriptive comparison — does not control for secular trends, weather, or confounders. The midline report's matched estimates, not these differences, attribute change to the programme.",
             ]}
           />
         </ChartContainer>

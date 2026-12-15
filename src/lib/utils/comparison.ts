@@ -39,7 +39,7 @@ export interface DIDResult {
   controlBaseline: number;
   controlMidline: number;
   controlChange: number;
-  /** Net treatment effect = treatmentChange - controlChange */
+  /** Unadjusted difference in differences = treatmentChange - controlChange */
   treatmentEffect: number;
   /** Statistical significance (placeholder for when we add t-tests) */
   pValue: number | null;
@@ -269,7 +269,7 @@ export function computeAllGroupComparisons(
  * Difference-in-Differences (DID) for a treatment group vs control.
  *
  * treatmentEffect = (T_midline - T_baseline) - (C_midline - C_baseline)
- * This isolates the program's causal effect from secular trends.
+ * Unadjusted: it nets out the control group's change in means but not composition or selection.
  */
 export function computeDID(
   baselineFarmers: Farmer[],

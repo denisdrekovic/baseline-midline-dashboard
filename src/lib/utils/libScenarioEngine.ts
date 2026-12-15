@@ -170,6 +170,11 @@ export const EXTRAPOLATION_RATES = [0.3, 0.5, 0.8] as const;
 export type ExtrapolationRate = (typeof EXTRAPOLATION_RATES)[number];
 export const DEFAULT_EXTRAPOLATION_RATE: ExtrapolationRate = 0.5;
 
+/** Where the four population figures above come from. Shown on every KPI tile
+ *  that divides by them and in the methodology panel; the values stay as given. */
+export const POPULATION_SOURCES =
+  "Programme figures as given to the dashboard team in June 2026: 23,875 T-1 farmers enrolled, 10,000 T-2 ceiling, 50,000-household supply shed, 50% extrapolation to non-surveyed households; to be confirmed by Tanager and Mars";
+
 /** Default T2 yearly intake for the standard 6-year horizon */
 export const DEFAULT_T2_INTAKE: Record<number, number> = {
   2025: 2000,
@@ -477,6 +482,37 @@ export const LIB_METHODOLOGY: {
     sourceUrl: null,
   },
 ];
+
+/** The survey round a projection starts from, for the methodology panel's source column. */
+export interface MethodologyAnchor {
+  label: string;
+  surveyYear: number;
+  households: number;
+  libSource: string;
+}
+
+/** LIB_METHODOLOGY with the survey-derived source lines naming the anchor round
+ *  and its benchmark source instead of the generic baseline wording. */
+export function libMethodologyForAnchor(anchor: MethodologyAnchor): typeof LIB_METHODOLOGY {
+  const survey = `Farmer-level ${anchor.label.toLowerCase()} survey ${anchor.surveyYear} (${anchor.households.toLocaleString()} households)`;
+  return LIB_METHODOLOGY.map((row) => {
+    switch (row.source) {
+      case "Farmer-level baseline survey":
+        return { ...row, source: `${survey}; benchmark: ${anchor.libSource}` };
+      case "Farmer-level baseline survey (crop files)":
+        return { ...row, source: `${survey}, crop files` };
+      case "Baseline survey decomposition":
+        return { ...row, source: `${survey}, income decomposition` };
+      case "India CPI (Mars KPI guidance)":
+        return { ...row, source: `${anchor.libSource}; inflated by India CPI (Mars KPI guidance)` };
+      case "Shubh Samriddhi program design":
+      case "Shubh Samriddhi program":
+        return { ...row, source: `${row.source}; ${POPULATION_SOURCES}` };
+      default:
+        return row;
+    }
+  });
+}
 
 // ─── Baseline Stats Extraction ────────────────────────────────────────────────
 

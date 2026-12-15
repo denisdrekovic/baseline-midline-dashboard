@@ -123,7 +123,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
         predictions.push({
           id: "t2-empowerment-gap",
           title: "T-2 Women Empowerment Gap",
-          description: `Despite highest incomes, T-2 scores lowest on women empowerment (${t2AvgEmp.toFixed(1)} vs T-1's ${t1AvgEmp.toFixed(1)}). ${t2LowPct.toFixed(0)}% of T-2 households score below 4/8.${corrNote} Gender-inclusive programming could unlock additional household resilience.`,
+          description: `T-2 has the highest mean income and the lowest mean women empowerment score (${t2AvgEmp.toFixed(1)} vs T-1's ${t1AvgEmp.toFixed(1)}). ${t2LowPct.toFixed(0)}% of T-2 households score below 4/8.${corrNote} This describes the groups cross-sectionally; it is not an estimate of the programme's effect.`,
           confidence: 82,
           impact: "high",
           category: "opportunity",
