@@ -176,16 +176,8 @@ const METRICS: MetricDef[] = [
     format: "percent",
     higherIsBetter: true,
   },
-  {
-    id: "avgWEI",
-    label: "Women Empowerment Score (0 to 8; 2026 is a new series, N8, N9 and N14 reworded)",
-    extract: (f) => {
-      const scores = f.map((x) => x.womenEmpowerment).filter((v): v is number => v != null && isFinite(v));
-      return avg(scores);
-    },
-    format: "index",
-    higherIsBetter: true,
-  },
+  // The women's empowerment score is not here: N8, N9 and N14 were reworded in 2026, so the two rounds are
+  // separate series (shown side by side on the Women tab) and no change is computed.
   {
     id: "avgResources",
     label: "Resources Index",
