@@ -69,7 +69,7 @@ export default function ChangeIndicator({
           <Minus size={iconSize} />
         )
       )}
-      <span>{isPositive ? "+" : ""}{formatValue(value)}</span>
+      <span>{isPositive ? "+" : isNegative ? "−" : ""}{formatValue(value)}</span>
       {percentChange != null && (
         <span className="opacity-70 ml-0.5">
           ({percentChange > 0 ? "+" : ""}{percentChange.toFixed(1)}%)

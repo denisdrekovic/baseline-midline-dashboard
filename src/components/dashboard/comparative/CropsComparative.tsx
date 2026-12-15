@@ -714,13 +714,13 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
       {(mintAdoption.bCount > 0 || mintAdoption.mCount > 0) && (
         <ChartContainer
           title="Mint Practice Adoption Rate"
-          subtitle="Average adoption score"
+          subtitle="Mean share of recommended mint practices adopted (2024: 31 generic practices; 2026: 17 Tanager practices), so the two rounds are not like for like"
         >
           <div className="flex items-center gap-4 p-3">
             <div className="flex-1">
               <div className="text-[9px] text-[var(--text-tertiary)] uppercase">Baseline</div>
               <div className="text-lg font-bold font-mono text-[#007BFF]">
-                {fmtN(mintAdoption.bRate * 100, 1)}%
+                {fmtN(mintAdoption.bRate, 1)}%
               </div>
               <div className="text-[8px] text-[var(--text-tertiary)] font-mono">n={mintAdoption.bCount}</div>
             </div>
@@ -728,14 +728,14 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
             <div className="flex-1">
               <div className="text-[9px] text-[var(--text-tertiary)] uppercase">Midline</div>
               <div className="text-lg font-bold font-mono text-[#00A17D]">
-                {fmtN(mintAdoption.mRate * 100, 1)}%
+                {fmtN(mintAdoption.mRate, 1)}%
               </div>
               <div className="text-[8px] text-[var(--text-tertiary)] font-mono">n={mintAdoption.mCount}</div>
             </div>
             <div className="flex-1 text-center">
               <div className="text-[9px] text-[var(--text-tertiary)] uppercase">Change</div>
               <ChangeIndicator
-                value={(mintAdoption.mRate - mintAdoption.bRate) * 100}
+                value={mintAdoption.mRate - mintAdoption.bRate}
                 format="number"
                 percentChange={pctChange(mintAdoption.bRate, mintAdoption.mRate)}
               />

@@ -114,8 +114,9 @@ function weiScore(farmers: Farmer[]): number {
 }
 
 function gapAdoptPct(farmers: Farmer[]): number {
+  // practiceAdoptRateMint is already a percentage (0-100) in both rounds
   const vals = farmers.map((f) => f.practiceAdoptRateMint).filter((v): v is number => v != null && isFinite(v));
-  return avg(vals) * 100;
+  return avg(vals);
 }
 
 /* ── question routing ── */
