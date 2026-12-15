@@ -91,7 +91,7 @@
       "totalFarmers": 2579,
       "avgYield": 51.31439688715953,
       "avgIncome": 499.6056412700934,
-      "avgExpenses": 74.9517677389109,
+      "avgExpenses": 535.21,
       "avgNetIncome": 499.6056412700934,
       "avgAcre": 1.561739047359443,
       "medianNetIncome": 213.83806
@@ -101,7 +101,7 @@
       "totalFarmers": 2530,
       "avgYield": 18.861386138613863,
       "avgIncome": 503.6000097513879,
-      "avgExpenses": 61.99551962521746,
+      "avgExpenses": 704.12,
       "avgNetIncome": 503.6000097513879,
       "avgAcre": 2.385161067758894,
       "medianNetIncome": 273.60001
@@ -111,7 +111,7 @@
       "totalFarmers": 939,
       "avgYield": 103.48029818956337,
       "avgIncome": 2655.3666627907073,
-      "avgExpenses": 157.9283723786295,
+      "avgExpenses": 1894.28,
       "avgNetIncome": 2655.3666627907073,
       "avgAcre": 2.2071809553067085,
       "medianNetIncome": 1320
@@ -121,7 +121,7 @@
       "totalFarmers": 1594,
       "avgYield": 5.0087829360100375,
       "avgIncome": 129.64426723235454,
-      "avgExpenses": 39.249282692850066,
+      "avgExpenses": 151.81,
       "avgNetIncome": 129.64426723235454,
       "avgAcre": 0.7704846314617317,
       "medianNetIncome": 65.400002
@@ -131,7 +131,7 @@
       "totalFarmers": 1720,
       "avgYield": 16.061046511627907,
       "avgIncome": 265.52543151152184,
-      "avgExpenses": 54.53844272125988,
+      "avgExpenses": 280.9,
       "avgNetIncome": 265.52543151152184,
       "avgAcre": 1.0910489345406984,
       "medianNetIncome": 163.5

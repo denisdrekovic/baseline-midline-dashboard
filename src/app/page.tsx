@@ -19,7 +19,7 @@ import ComparativeChat from "@/components/dashboard/comparative/ComparativeChat"
 import { useData } from "@/providers/DataProvider";
 import { useGeo } from "@/providers/GeoProvider";
 import { useDashboardLayout } from "@/providers/DashboardLayoutProvider";
-import { formatNumber } from "@/lib/utils/formatters";
+import { formatNumber, formatMoney } from "@/lib/utils/formatters";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import Link from "next/link";
 import { MapPin, BarChart3, ChevronLeft, ChevronRight, BrainCircuit, ArrowRight, DollarSign, Wheat, Heart, Leaf, GitCompareArrows, Target } from "lucide-react";
@@ -211,7 +211,7 @@ export default function DashboardPage() {
                   <div className="w-px h-3" style={{ background: "var(--card-border)" }} />
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-mono font-bold text-[var(--text-primary)]">
-                      ${Math.round(kpis.medianIncome).toLocaleString()}
+                      {formatMoney(kpis.medianIncome)}
                     </span>
                     <span className="text-[10px] text-[var(--text-tertiary)]">median income</span>
                   </div>
@@ -255,8 +255,8 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between gap-2 mb-3 px-1">
                     <span className="text-[10px] text-[var(--text-tertiary)] leading-snug">
                       {panelPref
-                        ? `Comparing the ${panelCount.toLocaleString()} households interviewed in both 2024 and 2026, so every change is the same household over time. Above-LIB flags use each year's benchmark; the provisional 2026 benchmark is 21% higher than 2024's.`
-                        : "Comparing everyone surveyed in each round. The 2026 sample adds 1,169 new households, so group changes mix real change with a different set of households. Above-LIB flags use each year's benchmark; the provisional 2026 benchmark is 21% higher than 2024's."}
+                        ? `Comparing the ${panelCount.toLocaleString()} households interviewed in both 2024 and 2026, so every change is the same household over time. Above-LIB flags use each year's own benchmark (2024: the report's USD 5,439 for six; 2026: LIB study INR 433,504 for six, both scaled to household size).`
+                        : "Comparing everyone surveyed in each round. The 2026 sample adds 1,145 new households, so group changes mix real change with a different set of households. Above-LIB flags use each year's own benchmark (2024: the report's USD 5,439 for six; 2026: LIB study INR 433,504 for six, both scaled to household size)."}
                     </span>
                     <div role="group" aria-label="Comparison population" className="flex items-center gap-0.5 p-0.5 rounded-md shrink-0" style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
                       {([true, false] as const).map((v) => (

@@ -7,7 +7,7 @@
 /*                                                                     */
 /*  Built on Recharts for consistency with existing charts.            */
 /*  Features: animated entrance, counterfactual line, intervention     */
-/*  marker, annotated treatment effect gap, theme-aware.               */
+/*  marker, annotated unadjusted DiD gap, theme-aware.                 */
 /* ------------------------------------------------------------------ */
 
 import { useMemo, useState } from "react";
@@ -24,6 +24,7 @@ import {
 } from "recharts";
 import { CHART_THEME } from "@/lib/data/constants";
 import CustomTooltip from "./CustomTooltip";
+import { formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 
 export interface ParallelTrendsGroup {
   key: string;
@@ -139,8 +140,7 @@ export default function ParallelTrendsChart({
   ]);
 
   const defaultYFmt = (v: number) => {
-    if (Math.abs(v) >= 10_000) return `$${(v / 1000).toFixed(0)}k`;
-    if (Math.abs(v) >= 1000) return `$${(v / 1000).toFixed(1)}k`;
+    if (Math.abs(v) >= 1000) return formatDisplayMoneyCompact(v);
     return v.toFixed(1);
   };
 
@@ -245,7 +245,7 @@ export default function ParallelTrendsChart({
         </LineChart>
       </ResponsiveContainer>
 
-      {/* Treatment effect annotations */}
+      {/* Unadjusted DiD annotations */}
       {annotations.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {annotations.map((a) => {
@@ -268,7 +268,7 @@ export default function ParallelTrendsChart({
                     className="text-[9px] font-semibold uppercase tracking-wider"
                     style={{ color: a.color, fontFamily: "var(--font-heading)" }}
                   >
-                    Net Treatment Effect
+                    Unadjusted DiD
                   </div>
                   <div className="flex items-baseline gap-1.5">
                     <span

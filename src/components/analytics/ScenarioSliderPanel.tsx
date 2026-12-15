@@ -4,6 +4,8 @@ import { useState, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { RotateCcw, TrendingUp, TrendingDown, ArrowRight, Maximize2, ChevronDown, SlidersHorizontal, Info, X, ExternalLink } from "lucide-react";
 import { useGeo } from "@/providers/GeoProvider";
+import { useData } from "@/providers/DataProvider";
+import { getRoundDef } from "@/lib/data/round-config";
 import { MiniGroupedBarChart, ChartLegend } from "@/components/dashboard/analytics/shared";
 import ChartExpandModal from "@/components/charts/ChartExpandModal";
 import { runScenario, METHODOLOGY, ScenarioParams } from "@/lib/utils/scenarioEngine";
@@ -144,6 +146,8 @@ function MetricCard({
 
 export default function ScenarioSliderPanel() {
   const { geoFiltered: data } = useGeo();
+  const { activeRound } = useData();
+  const libForSixUsd = getRoundDef(activeRound)?.libUsd ?? 5439;
 
   // Slider state
   const [cropPrices, setCropPrices] = useState<Record<string, number>>(
@@ -171,7 +175,7 @@ export default function ScenarioSliderPanel() {
     offFarmChange,
   }), [cropPrices, yieldChanges, acreageChange, financialAccessChange, trainingChange, safetyNetChange, offFarmChange]);
 
-  const result = useMemo(() => runScenario(data, params), [data, params]);
+  const result = useMemo(() => runScenario(data, params, libForSixUsd), [data, params, libForSixUsd]);
 
   const updateCropPrice = useCallback((crop: string, value: number) => {
     setCropPrices((prev) => ({ ...prev, [crop]: value }));

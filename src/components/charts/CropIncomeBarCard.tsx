@@ -18,13 +18,15 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { Sprout, TrendingUp, TrendingDown } from "lucide-react";
-import { formatUSD } from "@/lib/utils/formatters";
+import { formatDisplayMoney, formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 import { CHART_THEME } from "@/lib/data/constants";
 
 export interface CropIncomeRow {
   crop: string;
   color: string;
+  /** Already in the display currency (convert with toDisplayMoney(v, "baseline")) */
   baseline: number;
+  /** Already in the display currency (convert with toDisplayMoney(v, "midline")) */
   midline: number;
   bGrowers?: number;
   mGrowers?: number;
@@ -131,9 +133,7 @@ export default function CropIncomeBarCard({
             tick={{ fill: CHART_THEME.tickFill, fontSize: 9 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v: number) =>
-              v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v.toFixed(0)}`
-            }
+            tickFormatter={(v: number) => formatDisplayMoneyCompact(v)}
             width={48}
           />
 
@@ -170,7 +170,7 @@ export default function CropIncomeBarCard({
                     />
                     <span className="text-[10px] flex-1" style={{ color: "var(--color-baseline)" }}>Baseline</span>
                     <span className="text-[11px] font-mono font-semibold text-[var(--text-primary)]">
-                      {formatUSD(d.baseline)}
+                      {formatDisplayMoney(d.baseline)}
                     </span>
                     {d.bGrowers > 0 && (
                       <span className="text-[8px] text-[var(--text-quaternary)] font-mono">n={d.bGrowers}</span>
@@ -185,7 +185,7 @@ export default function CropIncomeBarCard({
                     />
                     <span className="text-[10px] flex-1" style={{ color: "var(--color-midline)" }}>Midline</span>
                     <span className="text-[11px] font-mono font-bold" style={{ color: "var(--color-midline)" }}>
-                      {formatUSD(d.midline)}
+                      {formatDisplayMoney(d.midline)}
                     </span>
                     {d.mGrowers > 0 && (
                       <span className="text-[8px] text-[var(--text-quaternary)] font-mono">n={d.mGrowers}</span>
@@ -206,7 +206,7 @@ export default function CropIncomeBarCard({
                       className="text-[10px] font-mono font-bold"
                       style={{ color: isPositive ? "#00A17D" : "#910D63" }}
                     >
-                      {isPositive ? "+" : ""}{formatUSD(change)} ({isPositive ? "+" : ""}{pctChg.toFixed(1)}%)
+                      {isPositive ? "+" : ""}{formatDisplayMoney(change)} ({isPositive ? "+" : ""}{pctChg.toFixed(1)}%)
                     </span>
                   </div>
                 </div>
@@ -337,11 +337,11 @@ export default function CropIncomeBarCard({
                 {/* Values row */}
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                    {formatUSD(item.baseline)}
+                    {formatDisplayMoney(item.baseline)}
                   </span>
                   <span className="text-[10px] text-[var(--text-quaternary)]">→</span>
                   <span className="text-sm font-mono font-bold text-[var(--text-primary)]">
-                    {formatUSD(item.midline)}
+                    {formatDisplayMoney(item.midline)}
                   </span>
                 </div>
 
@@ -371,7 +371,7 @@ export default function CropIncomeBarCard({
                 >
                   <span>{isPositive ? "↑" : "↓"}</span>
                   <span>
-                    {isPositive ? "+" : ""}{formatUSD(chg)}
+                    {isPositive ? "+" : ""}{formatDisplayMoney(chg)}
                     {item.baseline > 0 && ` (${isPositive ? "+" : ""}${pctChg.toFixed(0)}%)`}
                   </span>
                 </div>

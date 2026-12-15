@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { DollarSign, Wheat, Briefcase, PawPrint, AlertTriangle, TrendingDown } from "lucide-react";
-import { formatUSD } from "@/lib/utils/formatters";
+import { formatUSD, formatMoney, formatDisplayMoney, formatMoneyRange, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { CROPS, CROP_NAMES, CROP_COLORS, INCOME_SOURCE_COLORS } from "@/lib/data/constants";
 import type { Farmer } from "@/lib/data/types";
 import { useCropStats } from "@/hooks/useCropStats";
@@ -159,7 +159,8 @@ export default function IncomeCompositionSection({ data }: Props) {
     const offFarmDeps = data
       .map((f) => f.offFarmDependency)
       .filter((v): v is number => v != null && isFinite(v));
-    const avgOffFarmDep = offFarmDeps.length ? safeMean(offFarmDeps) : 0;
+    // offFarmDependency is a 0-1 ratio; report the median share in percent, as the comparative view does
+    const avgOffFarmDep = offFarmDeps.length ? [...offFarmDeps].sort((a, b) => a - b)[Math.floor(offFarmDeps.length / 2)] * 100 : 0;
 
     const dailyIncomes = data
       .map((f) => f.netIncomeDailyIndividual)
@@ -221,7 +222,7 @@ export default function IncomeCompositionSection({ data }: Props) {
 
     // Income distribution histogram
     const histogramData = INCOME_BINS.map((bin) => ({
-      name: bin.label,
+      name: formatMoneyRange(bin.min, bin.max),
       count: cropIncomes.filter((v) => v >= bin.min && v < bin.max).length,
     }));
 
@@ -269,7 +270,7 @@ export default function IncomeCompositionSection({ data }: Props) {
       .filter((c) => c.avg > 0)
       .map((c) => ({
         name: `${c.name} (${c.growers})`,
-        value: Math.round(c.avg),
+        value: Math.round(toDisplayMoney(c.avg)),
         color: c.color,
       }));
   }, [incomeStats]);
@@ -305,8 +306,8 @@ export default function IncomeCompositionSection({ data }: Props) {
     if (!cropStats.length) return [];
     return cropStats.map((cs) => ({
       name: cs.name,
-      Income: Math.round(cs.avgIncome),
-      Expenses: Math.round(cs.avgExpenses),
+      Income: Math.round(toDisplayMoney(cs.avgIncome)),
+      Expenses: Math.round(toDisplayMoney(cs.avgExpenses)),
     }));
   }, [cropStats]);
 
@@ -317,23 +318,23 @@ export default function IncomeCompositionSection({ data }: Props) {
       Farmers: cs.farmerCount,
       "Avg Yield": cs.avgYield.toFixed(1),
       "Avg Acres": cs.avgAcre.toFixed(2),
-      "Avg Income (USD)": Math.round(cs.avgIncome),
-      "Avg Expenses (USD)": Math.round(cs.avgExpenses),
-      "Avg Net Income (USD)": Math.round(cs.avgNetIncome),
+      [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(cs.avgIncome)),
+      [`Avg Expenses (${moneyCode()})`]: Math.round(toDisplayMoney(cs.avgExpenses)),
+      [`Avg Net Income (${moneyCode()})`]: Math.round(toDisplayMoney(cs.avgNetIncome)),
     }));
   }, [cropStats]);
 
   const tableData: TableRow[] = useMemo(() => {
     if (!incomeStats) return [];
     const rows: TableRow[] = [
-      { Source: "Crops (Total)", "Avg Income (USD)": Math.round(incomeStats.totalCropPerFarmer), "% of Total": `${incomeStats.cropPct.toFixed(1)}%` },
-      { Source: "Off-Farm", "Avg Income (USD)": Math.round(incomeStats.offFarmPerFarmer), "% of Total": `${incomeStats.offFarmPct.toFixed(1)}%` },
-      { Source: "Livestock", "Avg Income (USD)": Math.round(incomeStats.livestockPerFarmer), "% of Total": `${incomeStats.livestockPct.toFixed(1)}%` },
+      { Source: "Crops (Total)", [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(incomeStats.totalCropPerFarmer)), "% of Total": `${incomeStats.cropPct.toFixed(1)}%` },
+      { Source: "Off-Farm", [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(incomeStats.offFarmPerFarmer)), "% of Total": `${incomeStats.offFarmPct.toFixed(1)}%` },
+      { Source: "Livestock", [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(incomeStats.livestockPerFarmer)), "% of Total": `${incomeStats.livestockPct.toFixed(1)}%` },
     ];
     for (const cs of cropStats) {
       rows.push({
         Source: `  ${cs.name}`,
-        "Avg Income (USD)": Math.round(cs.avgIncome),
+        [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(cs.avgIncome)),
         "% of Total": `(${cs.farmerCount} farmers, yield: ${cs.avgYield.toFixed(1)}, acres: ${cs.avgAcre.toFixed(2)})`,
       });
     }
@@ -345,13 +346,13 @@ export default function IncomeCompositionSection({ data }: Props) {
     const { avgOffFarmDep, avgDailyPerCapita, offFarmPct } = incomeStats;
     const warnings: string[] = [];
     if (avgDailyPerCapita > 0 && avgDailyPerCapita < 2.15) {
-      warnings.push(`Daily per-capita income is $${avgDailyPerCapita.toFixed(2)} — below the $2.15 extreme poverty line.`);
+      warnings.push(`Daily per-capita income is ${formatMoney(avgDailyPerCapita, undefined, 2)} — below the ${formatMoney(2.15, undefined, 2)} extreme poverty line.`);
     }
     if (avgOffFarmDep > 50) {
-      warnings.push(`${avgOffFarmDep.toFixed(0)}% off-farm dependency signals vulnerability to non-agricultural income shocks.`);
+      warnings.push(`The median household draws ${avgOffFarmDep.toFixed(0)}% of its income from off-farm sources.`);
     }
     if (offFarmPct > 40) {
-      warnings.push(`Off-farm income is ${offFarmPct.toFixed(0)}% of total — agricultural programs alone won't close income gaps.`);
+      warnings.push(`Off-farm income is ${offFarmPct.toFixed(0)}% of gross income components.`);
     }
     return { warnings };
   }, [incomeStats]);
@@ -451,7 +452,7 @@ export default function IncomeCompositionSection({ data }: Props) {
                         {formatUSD(source.value)}
                       </div>
                       <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5">
-                        {source.pct.toFixed(0)}% of total
+                        {source.pct.toFixed(0)}% of gross components
                       </div>
                       <div className="mt-1.5 h-0.5 rounded-full overflow-hidden" style={{ background: "var(--card-border)" }}>
                         <div
@@ -467,7 +468,7 @@ export default function IncomeCompositionSection({ data }: Props) {
               {/* Poverty & Dependency indicators */}
               <div className="grid grid-cols-3 gap-1.5">
                 <div className="text-center py-1.5 rounded-lg" style={{ background: "var(--card-bg-hover)" }}>
-                  <div className="text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">Off-Farm Dep.</div>
+                  <div className="text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">Off-Farm Share (median)</div>
                   <div className="text-xs font-mono font-bold mt-0.5" style={{ color: incomeStats.avgOffFarmDep > 50 ? "#FB8500" : undefined }}>
                     {incomeStats.avgOffFarmDep.toFixed(1)}%
                   </div>
@@ -479,7 +480,7 @@ export default function IncomeCompositionSection({ data }: Props) {
                       className="text-xs font-mono font-bold mt-0.5"
                       style={{ color: incomeStats.avgDailyPerCapita < 2.15 ? "#FB8500" : "#00CCCC" }}
                     >
-                      ${incomeStats.avgDailyPerCapita.toFixed(2)}
+                      {formatMoney(incomeStats.avgDailyPerCapita, undefined, 2)}
                     </div>
                   </div>
                 )}
@@ -497,12 +498,12 @@ export default function IncomeCompositionSection({ data }: Props) {
               {cropBarData.length > 0 && (
                 <SubChart
                   title="Per-Crop Net Income (Growers Only)"
-                  tableData={cropBarData.map((d) => ({ Crop: d.name, "Avg Net Income (USD)": d.value }))}
+                  tableData={cropBarData.map((d) => ({ Crop: d.name, [`Avg Net Income (${moneyCode()})`]: d.value }))}
                   expandedContent={
-                    <MiniColorBarChart data={cropBarData} height={280} tooltipTitle="Avg Net Income (per farmer)" tooltipFormatter={(v) => formatUSD(v)} tooltipUnit="USD" layout="vertical" />
+                    <MiniColorBarChart data={cropBarData} height={280} tooltipTitle="Avg Net Income (per farmer)" tooltipFormatter={(v) => formatDisplayMoney(v)} tooltipUnit={moneyCode()} layout="vertical" />
                   }
                 >
-                  <MiniColorBarChart data={cropBarData} height={110} tooltipTitle="Avg Net Income (per farmer)" tooltipFormatter={(v) => formatUSD(v)} tooltipUnit="USD" layout="vertical" />
+                  <MiniColorBarChart data={cropBarData} height={110} tooltipTitle="Avg Net Income (per farmer)" tooltipFormatter={(v) => formatDisplayMoney(v)} tooltipUnit={moneyCode()} layout="vertical" />
                 </SubChart>
               )}
 
@@ -583,7 +584,7 @@ export default function IncomeCompositionSection({ data }: Props) {
               {incomeVsExpensesData.length > 0 && (
                 <SubChart
                   title="Income vs Expenses by Crop"
-                  tableData={incomeVsExpensesData.map((d) => ({ Crop: d.name, "Avg Income (USD)": d.Income, "Avg Expenses (USD)": d.Expenses }))}
+                  tableData={incomeVsExpensesData.map((d) => ({ Crop: d.name, [`Avg Income (${moneyCode()})`]: d.Income, [`Avg Expenses (${moneyCode()})`]: d.Expenses }))}
                   expandedContent={
                     <MiniGroupedBarChart
                       data={incomeVsExpensesData}
@@ -594,8 +595,8 @@ export default function IncomeCompositionSection({ data }: Props) {
                       nameKey="name"
                       height={280}
                       tooltipTitle="Avg Income/Expenses (per farmer)"
-                      tooltipFormatter={(v) => formatUSD(v)}
-                      tooltipUnit="USD"
+                      tooltipFormatter={(v) => formatDisplayMoney(v)}
+                      tooltipUnit={moneyCode()}
                     />
                   }
                 >
@@ -608,8 +609,8 @@ export default function IncomeCompositionSection({ data }: Props) {
                     nameKey="name"
                     height={120}
                     tooltipTitle="Avg Income/Expenses (per farmer)"
-                    tooltipFormatter={(v) => formatUSD(v)}
-                    tooltipUnit="USD"
+                    tooltipFormatter={(v) => formatDisplayMoney(v)}
+                    tooltipUnit={moneyCode()}
                   />
                 </SubChart>
               )}
@@ -701,9 +702,9 @@ export default function IncomeCompositionSection({ data }: Props) {
               <SubChart
                 title="Income Composition (Growers)"
                 tableData={[
-                  { Source: `${CROP_NAMES[selectedCrop]} Net Income`, "Avg (USD)": Math.round(cropDetail.composition.thisCrop.value), "%": `${cropDetail.composition.thisCrop.pct.toFixed(1)}%` },
-                  { Source: "Off-Farm Income", "Avg (USD)": Math.round(cropDetail.composition.offFarm.value), "%": `${cropDetail.composition.offFarm.pct.toFixed(1)}%` },
-                  { Source: "Other On-Farm", "Avg (USD)": Math.round(cropDetail.composition.otherOnFarm.value), "%": `${cropDetail.composition.otherOnFarm.pct.toFixed(1)}%` },
+                  { Source: `${CROP_NAMES[selectedCrop]} Net Income`, [`Avg (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.composition.thisCrop.value)), "%": `${cropDetail.composition.thisCrop.pct.toFixed(1)}%` },
+                  { Source: "Off-Farm Income", [`Avg (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.composition.offFarm.value)), "%": `${cropDetail.composition.offFarm.pct.toFixed(1)}%` },
+                  { Source: "Other On-Farm", [`Avg (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.composition.otherOnFarm.value)), "%": `${cropDetail.composition.otherOnFarm.pct.toFixed(1)}%` },
                 ]}
               >
                 <div className="space-y-2">

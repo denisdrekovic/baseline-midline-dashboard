@@ -26,11 +26,11 @@ import { renderMarkdown } from "@/components/analytics/AnalyticsChatMarkdown";
 /* ── Quick questions for analytics ── */
 const QUICK_QUESTIONS = [
   { icon: TrendingUp, label: "Key findings", q: "What are the key findings from baseline to midline?" },
-  { icon: FlaskConical, label: "Treatment effects", q: "What are the treatment effects? Did the program work?" },
+  { icon: FlaskConical, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
   { icon: DollarSign, label: "Income analysis", q: "How has income changed from baseline to midline?" },
   { icon: Target, label: "LIB progress", q: "How is the Living Income Benchmark progressing?" },
   { icon: Heart, label: "Women's empowerment", q: "How has women's empowerment changed?" },
-  { icon: Leaf, label: "Recommendations", q: "Give me strategic recommendations" },
+  { icon: Leaf, label: "Where the gaps are", q: "Where are the largest gaps at midline?" },
 ];
 
 interface Props {
@@ -57,7 +57,7 @@ export default function ComparativeAnalyticsChatTab({ baselineFarmers, midlineFa
       hasInit.current = true;
       setMessages([{
         role: "assistant",
-        content: `**Analytics** — Comparative Analysis\n\nI can provide deep analysis of baseline → midline changes, treatment effects, and strategic recommendations.\n\nI'm working with **${formatNumber(baselineFarmers.length)} baseline** and **${formatNumber(midlineFarmers.length)} midline** farmers.\n\nPick a question below or ask your own.`,
+        content: `**Analytics** — Comparison between rounds\n\nI can describe the baseline → midline changes, the unadjusted differences between rounds, and where the gaps are at midline.\n\nI'm working with **${formatNumber(baselineFarmers.length)} baseline** and **${formatNumber(midlineFarmers.length)} midline** farmers, all surveyed households in each round.\n\nPick a question below or ask your own.`,
       }]);
     }
   }, [baselineFarmers.length, midlineFarmers.length]);
@@ -112,7 +112,7 @@ export default function ComparativeAnalyticsChatTab({ baselineFarmers, midlineFa
         className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
         role="log"
         aria-live="polite"
-        aria-label="Comparative AI Analysis conversation"
+        aria-label="Comparison between rounds conversation"
       >
         {messages.map((msg, i) => {
           const isUser = msg.role === "user";
@@ -207,7 +207,7 @@ export default function ComparativeAnalyticsChatTab({ baselineFarmers, midlineFa
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about baseline → midline progress, treatment effects, recommendations..."
+            placeholder="Ask about the two rounds: income, LIB, women's empowerment, crops..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--text-tertiary)]"
             style={{ color: "var(--text-primary)" }}
             aria-label="Ask about comparative analysis"

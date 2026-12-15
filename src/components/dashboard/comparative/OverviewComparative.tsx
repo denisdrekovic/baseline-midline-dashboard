@@ -12,7 +12,7 @@ import {
   type ComparisonKPI,
   type GroupComparison,
 } from "@/lib/utils/comparison";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, formatDisplayMoneyCompact, toDisplayMoney, moneyDiff, moneyPctChange, moneyCode, formatPercent, formatNumber, formatLibBenchmark } from "@/lib/utils/formatters";
 import { PROJECT_COLORS, CROP_NAMES, CROP_COLORS } from "@/lib/data/constants";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import type { ProjectGroup } from "@/lib/data/types";
@@ -38,7 +38,7 @@ interface OverviewComparativeProps {
 
 function fmtKPI(kpi: ComparisonKPI): string {
   switch (kpi.format) {
-    case "currency": return formatUSD(kpi.midlineValue);
+    case "currency": return formatMoney(kpi.midlineValue, "midline");
     case "percent": return formatPercent(kpi.midlineValue);
     default: return kpi.midlineValue.toFixed(2);
   }
@@ -46,7 +46,7 @@ function fmtKPI(kpi: ComparisonKPI): string {
 
 export default function OverviewComparative({ data, projectFilter }: OverviewComparativeProps) {
   const { getRound } = useData();
-  const { geoFilterRound } = useGeo();
+  const { geoFilterRound, comparePanelOnly } = useGeo();
 
   /* All farmers (geo+demo filtered) — used for by-group comparison charts */
   const baselineFarmers = useMemo(
@@ -81,8 +81,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
     () => {
       const heroMetrics = [
         "libPct", "medianIncome", "avgIncome", "femaleLIBPct",
-        "gapAdoptionPct", "fpcMembershipPct", "trainingPct",
-        "avgWEI", "avgResources", "avgProductivity", "offFarmDep",
+        "fpcMembershipPct",
+        "avgResources", "avgProductivity", "offFarmDep",
       ];
       const all = computeAllGroupComparisons(bFiltered, mFiltered, heroMetrics);
       const metrics = heroMetrics;
@@ -100,10 +100,12 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           label: def.label,
           baseline: bVal,
           midline: mVal,
-          change: mVal - bVal,
+          change: def.format === "currency" ? moneyDiff(bVal, mVal) : mVal - bVal,
           format: def.format as "percent" | "currency" | "number" | "index",
           higherIsBetter: def.higherIsBetter,
-          pctChange: bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0,
+          pctChange: def.format === "currency"
+            ? moneyPctChange(bVal, mVal)
+            : bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0,
         };
       }).filter(Boolean) as {
         metric: string; label: string; baseline: number; midline: number;
@@ -116,7 +118,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
   const didResults = useMemo(
     () => computeAllDID(baselineFarmers, midlineFarmers, [
-      "libPct", "medianIncome", "gapAdoptionPct", "avgWEI",
+      "libPct", "medianIncome", "fpcMembershipPct",
     ]),
     [baselineFarmers, midlineFarmers]
   );
@@ -205,14 +207,15 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         ];
         const fmt =
           k.format === "currency"
-            ? (v: number) => formatUSD(v)
+            ? (v: number) => formatDisplayMoney(v)
             : k.format === "percent"
             ? (v: number) => formatPercent(v)
             : (v: number) => v.toFixed(2);
+        const isMoney = k.format === "currency";
         return {
           label: k.label.replace(/ Index| Rate| Dependency/g, "").slice(0, 18),
-          start: k.baseline,
-          end: k.midline,
+          start: isMoney ? toDisplayMoney(k.baseline, "baseline") : k.baseline,
+          end: isMoney ? toDisplayMoney(k.midline, "midline") : k.midline,
           color: palette[i % palette.length],
           formatter: fmt,
         };
@@ -235,8 +238,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         key: g,
         label: g === "T-1" ? "Treatment 1" : g === "T-2" ? "Treatment 2" : "Control",
         color: PROJECT_COLORS[g],
-        baseline: kpi?.baselineValue ?? 0,
-        midline: kpi?.midlineValue ?? 0,
+        baseline: toDisplayMoney(kpi?.baselineValue ?? 0, "baseline"),
+        midline: toDisplayMoney(kpi?.midlineValue ?? 0, "midline"),
         showCounterfactual: g !== "Control",
       };
     });
@@ -246,10 +249,12 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
   const distributionData = useMemo(() => {
     const bIncomes = bFiltered
       .map((f) => f.totalNetIncomeUsd)
-      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000);
+      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000)
+      .map((v) => toDisplayMoney(v, "baseline"));
     const mIncomes = mFiltered
       .map((f) => f.totalNetIncomeUsd)
-      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000);
+      .filter((v): v is number => v != null && isFinite(v) && v > -5000 && v < 20000)
+      .map((v) => toDisplayMoney(v, "midline"));
     return [
       { key: "baseline", label: "Baseline", color: "var(--text-tertiary)", values: bIncomes },
       { key: "midline", label: "Midline", color: "#00A17D", values: mIncomes },
@@ -289,8 +294,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
   /* ── AI Insights — programmatic comparative analysis ── */
   const insights = useMemo(
-    () => generateComparativeInsights(bFiltered, mFiltered),
-    [bFiltered, mFiltered]
+    () => generateComparativeInsights(bFiltered, mFiltered, comparePanelOnly),
+    [bFiltered, mFiltered, comparePanelOnly]
   );
 
   /* ── Crop Income Summary (farmer-level per-crop net income) ── */
@@ -320,7 +325,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
   }, [bFiltered, mFiltered]);
 
   const cropIncomeDumbbell = useMemo(
-    () => cropSummary.map((c) => ({ label: c.name, baseline: c.baseline, midline: c.midline, color: c.color })),
+    () => cropSummary.map((c) => ({ label: c.name, baseline: toDisplayMoney(c.baseline, "baseline"), midline: toDisplayMoney(c.midline, "midline"), color: c.color })),
     [cropSummary]
   );
 
@@ -351,7 +356,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           STORYLINE ORDER (Mars LIB-focused narrative)
           1. Where are we now? → Hero KPIs
           2. Key findings → AI Insights
-          3. Did the program work? → Treatment Effects (DiD)
+          3. How did group means move relative to Control? → Unadjusted DiD
           4. Visual proof → Parallel Trends
           5. Which group improved most? → LIB by Group dumbbell
           6. Who crossed the threshold? → Alluvial LIB transitions
@@ -372,13 +377,13 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         </div>
       )}
 
-      {/* ── 3. Treatment Effects (DiD) — "Did the program work?" ── */}
+      {/* ── 3. Unadjusted difference in differences — group means relative to Control ── */}
       {projectFilter !== "Control" && (<div className="space-y-2">
         <h3
           className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]"
           style={{ fontFamily: "var(--font-heading)" }}
         >
-          Treatment Effects (Diff-in-Diff)
+          Unadjusted Difference in Differences
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {didResults
@@ -388,9 +393,9 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           ))}
         </div>
         <MethodNote
-          summary={`Difference-in-Differences (DiD): Net Effect = (Treatment_midline \u2212 Treatment_baseline) \u2212 (Control_midline \u2212 Control_baseline). Controls for time-invariant confounders common to both groups.`}
+          summary={`Unadjusted difference in differences: (Treatment_midline \u2212 Treatment_baseline) \u2212 (Control_midline \u2212 Control_baseline) on group means. The midline report\u2019s matched comparison, not this figure, estimates the programme effect.`}
           details={[
-            `The DiD estimator isolates the treatment effect by subtracting the control group\u2019s change from the treatment group\u2019s change, removing secular trends and baseline-level differences.`,
+            `Each card subtracts the control group\u2019s change in the group mean from the treatment group\u2019s change. The two rounds are survey samples of different composition (the 2024 and 2026 rounds share only part of their households), so the figure describes how the averages moved rather than what the programme caused.`,
             `Statistical significance is assessed via two-sample t-tests with Welch\u2019s correction for unequal variances. Effect size reported as Cohen\u2019s d.`,
           ]}
           caveats={[
@@ -402,16 +407,16 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         />
       </div>)}
 
-      {/* ── 4. Parallel Trends — "Visual proof of treatment effect" ── */}
+      {/* ── 4. Parallel Trends — group means against the control trend ── */}
       <ChartContainer
         title="Parallel Trends — Median Income by Group"
         subtitle="Treatment vs Control — dashed line shows projected path without intervention"
         delay={0.05}
         tableData={parallelTrendsData.map((g) => ({
           Group: g.label,
-          Baseline: formatUSD(g.baseline),
-          Midline: formatUSD(g.midline),
-          Change: formatUSD(g.midline - g.baseline),
+          Baseline: formatDisplayMoney(g.baseline),
+          Midline: formatDisplayMoney(g.midline),
+          Change: formatDisplayMoney(g.midline - g.baseline),
           "Change (%)": g.baseline !== 0 ? `${(((g.midline - g.baseline) / Math.abs(g.baseline)) * 100).toFixed(1)}%` : "\u2014",
         }))}
       >
@@ -419,21 +424,21 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           groups={parallelTrendsData}
           controlKey="Control"
           height={280}
-          yAxisFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
-          tooltipUnit="USD"
+          yAxisFormatter={(v) => formatDisplayMoneyCompact(v)}
+          tooltipUnit={moneyCode()}
           tooltipTitle="Median Income"
         />
         <MethodNote
           summary="Difference-in-Differences visualised: dashed line projects where treatment groups would be if they followed the control group's trend (i.e., no intervention effect)."
           details={[
-            `Projected value = Treatment_baseline + (Control_midline \u2212 Control_baseline). The gap between the actual treatment line and this projection is the DiD treatment effect estimate.`,
+            `Projected value = Treatment_baseline + (Control_midline \u2212 Control_baseline). The gap between the actual treatment line and this projection is the unadjusted difference in differences.`,
             "Median income (not mean) is used to reduce sensitivity to outliers in skewed income distributions.",
           ]}
           caveats={[
             `With only 2 time points the parallel trends assumption is untestable \u2014 pre-intervention parallel trajectories cannot be verified.`,
             `Non-random group assignment \u2014 groups may have differed systematically at baseline.`,
-            "Medians do not decompose linearly like means, so standard DiD regression properties do not strictly hold.",
-            `No confidence intervals shown \u2014 visual gaps should be interpreted alongside the Treatment Effects statistical tests above.`,
+            "Medians do not decompose linearly like means, so the usual DiD estimator properties do not strictly hold.",
+            `No confidence intervals shown \u2014 the midline report\u2019s matched comparison, not the visual gap, estimates the programme effect.`,
           ]}
         />
       </ChartContainer>
@@ -457,7 +462,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         <MethodNote
           summary="Unadjusted group-level comparison: percentage of farmers above the Living Income Benchmark (LIB) at each time point."
           details={[
-            "LIB threshold is set at the national per-capita level (INR 83,356/yr). Farmers are classified as above/below based on their total net household income.",
+            `Each year uses its own benchmark for a six-person household (${formatLibBenchmark("baseline")} in 2024, ${formatLibBenchmark("midline")} in 2026), scaled to the household's size and compared with its total net income.`,
             "Treatment groups (T-1, T-2) receive different intervention intensities; the Control group receives no program support.",
           ]}
           caveats={[
@@ -470,7 +475,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
       {alluvialData.flows.length > 0 && (
         <ChartContainer
           title="Living Income Transitions"
-          subtitle="How farmers moved between LIB categories across rounds"
+          subtitle="How the panel households moved between categories, each year on its own benchmark"
           delay={0.1}
           tableData={alluvialData.flows.map((f) => ({
             From: alluvialData.categories.find((c) => c.key === f.from)?.label ?? f.from,
@@ -492,7 +497,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
               "LIB classification uses the national per-capita benchmark (INR 83,356/yr). A farmer's total net household income determines their category.",
             ]}
             caveats={[
-              "Only panel-matched farmers are shown \u2014 those who dropped out between rounds are excluded, which may bias transition rates if attrition is non-random.",
+              "Only panel-matched farmers are shown; those who dropped out between rounds are excluded, which may bias transition rates if attrition is non-random.",
               "Binary above/below classification masks movement within categories (e.g., a farmer far below LIB moving closer but not crossing the threshold).",
             ]}
           />
@@ -513,21 +518,21 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             },
             {
               Statistic: "Median",
-              Baseline: formatUSD(distributionData[0].values.sort((a, b) => a - b)[Math.floor(distributionData[0].values.length / 2)] ?? 0),
-              Midline: formatUSD(distributionData[1].values.sort((a, b) => a - b)[Math.floor(distributionData[1].values.length / 2)] ?? 0),
+              Baseline: formatDisplayMoney(distributionData[0].values.sort((a, b) => a - b)[Math.floor(distributionData[0].values.length / 2)] ?? 0),
+              Midline: formatDisplayMoney(distributionData[1].values.sort((a, b) => a - b)[Math.floor(distributionData[1].values.length / 2)] ?? 0),
             },
             {
               Statistic: "Mean",
-              Baseline: formatUSD(distributionData[0].values.reduce((a, b) => a + b, 0) / (distributionData[0].values.length || 1)),
-              Midline: formatUSD(distributionData[1].values.reduce((a, b) => a + b, 0) / (distributionData[1].values.length || 1)),
+              Baseline: formatDisplayMoney(distributionData[0].values.reduce((a, b) => a + b, 0) / (distributionData[0].values.length || 1)),
+              Midline: formatDisplayMoney(distributionData[1].values.reduce((a, b) => a + b, 0) / (distributionData[1].values.length || 1)),
             },
           ]}
         >
           <DistributionShiftChart
             series={distributionData}
             height={240}
-            xLabel="Net Income (USD)"
-            xAxisFormatter={(v) => `$${(v / 1000).toFixed(1)}k`}
+            xLabel={`Net Income (${moneyCode()})`}
+            xAxisFormatter={(v) => formatDisplayMoneyCompact(v)}
             showMedians
             showShiftAnnotation
           />
@@ -539,7 +544,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             ]}
             caveats={[
               `KDE bandwidth selection (Silverman\u2019s rule) may over-smooth multi-modal distributions or under-smooth sparse tails.`,
-              `This is a repeated cross-section comparison \u2014 not all the same individuals appear in both rounds. Panel attrition may shift the distribution shape.`,
+              `Incomes below USD -5,000 or above USD 20,000 are left out of the density, so n is slightly below the household count. In the all-households setting this is a repeated cross-section, not the same individuals.`,
               `Outlier filtering (\u2212$5k to $20k) excludes real extreme values; the true tails may be wider.`,
             ]}
           />
@@ -562,16 +567,16 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             subtitle="Baseline → Midline"
             tableData={cropSummary.map((c) => ({
               Crop: c.name,
-              Baseline: formatUSD(c.baseline),
-              Midline: formatUSD(c.midline),
-              Change: formatUSD(c.midline - c.baseline),
+              Baseline: formatMoney(c.baseline, "baseline"),
+              Midline: formatMoney(c.midline, "midline"),
+              Change: formatDisplayMoney(moneyDiff(c.baseline, c.midline)),
               "B Growers": c.bGrowers,
               "M Growers": c.mGrowers,
             }))}
           >
             <DumbbellChart
               rows={cropIncomeDumbbell}
-              formatter={(v) => formatUSD(v)}
+              formatter={(v) => formatDisplayMoney(v)}
               height={cropIncomeDumbbell.length * 44 + 24}
             />
           </ChartContainer>
@@ -598,14 +603,14 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
       {/* ── 9. Change Heatmap — "Comprehensive metric view" ── */}
       <ChartContainer
-        title="Change Heatmap \u2014 All Metrics"
+        title="Change Heatmap (All Metrics)"
         subtitle="Colour intensity encodes magnitude of baseline → midline shift"
         tableData={heatmapCells.map((c) => ({
           Metric: c.label,
           Group: c.group,
-          Baseline: c.format === "currency" ? formatUSD(c.baselineValue) : c.format === "percent" ? formatPercent(c.baselineValue) : c.baselineValue.toFixed(2),
-          Midline: c.format === "currency" ? formatUSD(c.midlineValue) : c.format === "percent" ? formatPercent(c.midlineValue) : c.midlineValue.toFixed(2),
-          Change: c.format === "currency" ? formatUSD(c.absoluteChange) : c.format === "percent" ? formatPercent(c.absoluteChange) : c.absoluteChange.toFixed(2),
+          Baseline: c.format === "currency" ? formatMoney(c.baselineValue, "baseline") : c.format === "percent" ? formatPercent(c.baselineValue) : c.baselineValue.toFixed(2),
+          Midline: c.format === "currency" ? formatMoney(c.midlineValue, "midline") : c.format === "percent" ? formatPercent(c.midlineValue) : c.midlineValue.toFixed(2),
+          Change: c.format === "currency" ? formatDisplayMoney(c.absoluteChange) : c.format === "percent" ? formatPercent(c.absoluteChange) : c.absoluteChange.toFixed(2),
           "% Change": `${c.percentChange > 0 ? "+" : ""}${c.percentChange.toFixed(1)}%`,
         }))}
       >
@@ -613,7 +618,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         <MethodNote
           summary="Unadjusted pre-post comparison per project group. Colour maps direction (green = improvement, red = decline) and intensity maps magnitude relative to the largest change observed."
           caveats={[
-            `Does not control for confounders or secular trends \u2014 refer to the Treatment Effects cards above for causal estimates.`,
+            `Does not control for confounders or secular trends \u2014 the midline report\u2019s matched estimates, not these cells, attribute change to the programme.`,
             `Percentage-point and absolute changes are shown; interpret magnitudes in context of each metric\u2019s scale.`,
           ]}
         />
@@ -622,7 +627,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
       {/* ── 10. KPI Trajectories (Slope) — "All KPIs at a glance" ── */}
       {slopeData.length > 0 && (
         <ChartContainer
-          title="KPI Trajectories \u2014 Slope View"
+          title="KPI Trajectories (Slope View)"
           subtitle="Direction and magnitude of change across all indicators"
           delay={0.2}
           tableData={slopeData.map((d) => ({
@@ -641,7 +646,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           <MethodNote
             summary={`Descriptive: unadjusted aggregate values at each time point. Percentage change = (midline \u2212 baseline) / |baseline|. Metrics are ranked by absolute % change.`}
             caveats={[
-              `These are population-level descriptive statistics, not causal estimates \u2014 refer to the Treatment Effects cards for impact attribution.`,
+              `These are population-level descriptive statistics, not causal estimates \u2014 the midline report\u2019s matched estimates, not these slopes, attribute change to the programme.`,
             ]}
           />
         </ChartContainer>

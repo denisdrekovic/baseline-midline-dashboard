@@ -20,7 +20,7 @@ import {
   PanelLeftOpen,
   Award,
   AlertTriangle,
-  Lightbulb,
+  ListChecks,
   ArrowLeftRight,
   Sparkles,
   GitCompare,
@@ -50,7 +50,7 @@ import {
 import { useAnimatedData } from "@/hooks/useAnimatedData";
 import AnimatedNumber from "@/components/shared/AnimatedNumber";
 import { CROP_NAMES } from "@/lib/data/constants";
-import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatPercent, formatMoneyCompact, formatMoney } from "@/lib/utils/formatters";
 import { assignColors, BAU_COLOR, BAU_DASH, lighten } from "@/lib/utils/comparisonColors";
 import type { Farmer } from "@/lib/data/types";
 import {
@@ -99,7 +99,7 @@ const INSIGHT_ICONS: Record<string, React.ElementType> = {
   winner: Award,
   delta: ArrowLeftRight,
   risk: AlertTriangle,
-  recommendation: Lightbulb,
+  assumption: ListChecks,
 };
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -271,7 +271,7 @@ function ComparisonScenarioRow({
 // ─── Insight Card ─────────────────────────────────────────────────────────────
 
 function InsightCard({ insight }: { insight: ComparisonInsight }) {
-  const Icon = INSIGHT_ICONS[insight.category] || Lightbulb;
+  const Icon = INSIGHT_ICONS[insight.category] || ListChecks;
   const accentColor = SEVERITY_COLORS[insight.severity] || "var(--text-tertiary)";
 
   return (
@@ -299,7 +299,7 @@ function InsightsPanel({ insights }: { insights: ComparisonInsights | null }) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <Sparkles size={20} className="text-[var(--text-tertiary)] mb-2" />
-        <p className="text-[11px] text-[var(--text-tertiary)]">Run a comparison to see AI insights.</p>
+        <p className="text-[11px] text-[var(--text-tertiary)]">Run a comparison to see the scenario summary.</p>
       </div>
     );
   }
@@ -311,38 +311,38 @@ function InsightsPanel({ insights }: { insights: ComparisonInsights | null }) {
         <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">{insights.summary}</p>
       </div>
 
-      {/* Best Performer */}
+      {/* Highest share above LIB */}
       <div>
-        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Best Performer</p>
-        <InsightCard insight={insights.bestPerformer} />
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Highest share above LIB</p>
+        <InsightCard insight={insights.highestShare} />
       </div>
 
       {/* Key Deltas */}
       {insights.keyDeltas.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Key Changes</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Largest differences from BAU</p>
           <div className="space-y-1.5">
             {insights.keyDeltas.map((d) => <InsightCard key={d.id} insight={d} />)}
           </div>
         </div>
       )}
 
-      {/* Risk Factors */}
+      {/* Points to note */}
       {insights.riskFactors.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Risk Factors</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Points to note</p>
           <div className="space-y-1.5">
             {insights.riskFactors.map((r) => <InsightCard key={r.id} insight={r} />)}
           </div>
         </div>
       )}
 
-      {/* Recommendations */}
-      {insights.recommendations.length > 0 && (
+      {/* Scenario assumptions */}
+      {insights.assumptions.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Recommendations</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Scenario assumptions</p>
           <div className="space-y-1.5">
-            {insights.recommendations.map((r) => <InsightCard key={r.id} insight={r} />)}
+            {insights.assumptions.map((r) => <InsightCard key={r.id} insight={r} />)}
           </div>
         </div>
       )}
@@ -449,11 +449,30 @@ export default function ComparisonPanel({
     [scenarioResults]
   );
 
+  // Earlier survey rounds (identical across scenarios, no levers) are different
+  // samples from the anchor round: they appear as markers before the projection.
+  const earlierReported = useMemo(
+    () => (scenarioResults[0]?.result.yearlyResults ?? []).filter((yr) => yr.isReported && yr.year < anchorYear),
+    [scenarioResults, anchorYear]
+  );
+  const chartYears = useMemo(
+    () => [...earlierReported.map((yr) => yr.year), ...modelYears],
+    [earlierReported, modelYears]
+  );
+  const reportedFootnote = `Reported years are survey samples of different composition; the line is the projection from the ${anchorYear} anchor.`;
+
   const pctAboveLIBData = useMemo(() => {
-    return modelYears.map((year, yi) => {
+    return chartYears.map((year) => {
       const point: Record<string, unknown> = { year: year.toString() };
+      const reported = earlierReported.find((yr) => yr.year === year);
+      if (reported) {
+        point["Reported_Total"] = Number(reported.totalPctAboveLIB.toFixed(1));
+        point["Reported_T1"] = Number(reported.t1PctAboveLIB.toFixed(1));
+        point["Reported_T2"] = Number(reported.t2PctAboveLIB.toFixed(1));
+        return point;
+      }
       for (const sr of scenarioResults) {
-        const yr = sr.result.yearlyResults[yi] ?? sr.result.yearlyResults.at(-1);
+        const yr = sr.result.yearlyResults.find((r) => r.year === year) ?? sr.result.yearlyResults.at(-1);
         if (!yr) continue;
         const prefix = sr.params.name;
         point[`${prefix}_Total`] = Number(yr.totalPctAboveLIB.toFixed(1));
@@ -462,25 +481,32 @@ export default function ComparisonPanel({
       }
       return point;
     });
-  }, [modelYears, scenarioResults]);
+  }, [chartYears, earlierReported, scenarioResults]);
 
   const { displayData: pctAboveLIBAnimated } = useAnimatedData(pctAboveLIBData, { duration: 800, enabled: true });
 
   const incomeData = useMemo(() => {
-    return modelYears.map((year, yi) => {
+    return chartYears.map((year) => {
       const point: Record<string, unknown> = { year: year.toString() };
+      const reported = earlierReported.find((yr) => yr.year === year);
+      if (reported) {
+        point["Reported_T1"] = reported.t1AvgIncome;
+        point["Reported_T2"] = reported.t2AvgIncome;
+        point["Reported_LIB"] = reported.lib;
+        return point;
+      }
       for (const sr of scenarioResults) {
-        const yr = sr.result.yearlyResults[yi] ?? sr.result.yearlyResults.at(-1);
+        const yr = sr.result.yearlyResults.find((r) => r.year === year) ?? sr.result.yearlyResults.at(-1);
         if (!yr) continue;
         const prefix = sr.params.name;
         point[`${prefix}_T1`] = yr.t1AvgIncome;
         point[`${prefix}_T2`] = yr.t2AvgIncome;
       }
-      const firstYr = scenarioResults[0]?.result.yearlyResults[yi];
+      const firstYr = scenarioResults[0]?.result.yearlyResults.find((r) => r.year === year);
       if (firstYr) point["LIB Benchmark"] = firstYr.lib;
       return point;
     });
-  }, [modelYears, scenarioResults]);
+  }, [chartYears, earlierReported, scenarioResults]);
 
   const { displayData: incomeAnimated } = useAnimatedData(incomeData, { duration: 800, enabled: true });
 
@@ -674,7 +700,7 @@ export default function ComparisonPanel({
                       <span className="relative z-10 flex items-center justify-center gap-1">
                         {tab === "select" ? "Select" : (
                           <>
-                            <Sparkles size={9} /> AI Insights
+                            <Sparkles size={9} /> Summary
                             {hasRun && comparisonInsights && (
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)] animate-pulse" />
                             )}
@@ -832,7 +858,7 @@ export default function ComparisonPanel({
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
                     <span className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style={{ background: "rgba(0,161,125,0.15)", color: "var(--color-accent)" }}>3</span>
-                    See charts, AI insights, and export the comparison
+                    See charts, the scenario summary, and export the comparison
                   </div>
                 </div>
                 <p className="text-[10px] text-[var(--text-tertiary)] pt-1">
@@ -860,7 +886,7 @@ export default function ComparisonPanel({
                 {/* Chart 1: % Households Above LIB */}
                 <div className="brand-card p-3 rounded-xl">
                   <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-2">
-                    % Households Above LIB ({modelYears[0]}\u2013{modelYears[modelYears.length - 1]})
+                    % Households Above LIB ({chartYears[0]}\u2013{chartYears[chartYears.length - 1]})
                   </h4>
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart data={pctAboveLIBAnimated}>
@@ -868,6 +894,9 @@ export default function ComparisonPanel({
                       <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
                       <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                       <Tooltip content={<ComparisonTooltip />} />
+                      <Line type="monotone" dataKey="Reported_Total" stroke="none" dot={{ r: 3, fill: "#2A1055" }} name="Reported Total %" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T1" stroke="none" dot={{ r: 2.5, fill: "#007BFF" }} name="Reported T1 %" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T2" stroke="none" dot={{ r: 2.5, fill: "#6F42C1" }} name="Reported T2 %" isAnimationActive={false} />
                       {scenarioResults.map((sr) => {
                         const color = colorMap.get(sr.params.name) || "#888";
                         const isBAU = sr.params.name === "Business as Usual";
@@ -896,7 +925,16 @@ export default function ComparisonPanel({
                         </div>
                       );
                     })}
+                    {earlierReported.length > 0 && (
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 rounded-full" style={{ background: "#2A1055" }} />
+                        <span className="text-[9px] text-[var(--text-tertiary)]">Reported</span>
+                      </div>
+                    )}
                   </div>
+                  {earlierReported.length > 0 && (
+                    <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+                  )}
                 </div>
 
                 {/* Chart 2: Average Income vs LIB */}
@@ -906,8 +944,11 @@ export default function ComparisonPanel({
                     <LineChart data={incomeAnimated}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
                       <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
-                      <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`} />
+                      <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoneyCompact(v)} />
                       <Tooltip content={<ComparisonTooltip />} />
+                      <Line type="monotone" dataKey="Reported_LIB" stroke="none" dot={{ r: 3, fill: "#FB8500" }} name="Reported LIB Benchmark" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T1" stroke="none" dot={{ r: 3, fill: "#007BFF" }} name="Reported T1 Income" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T2" stroke="none" dot={{ r: 2.5, fill: "#6F42C1" }} name="Reported T2 Income" isAnimationActive={false} />
                       <Line type="monotone" dataKey="LIB Benchmark" stroke="#FB8500" strokeWidth={2} strokeDasharray="6 3" dot={false} name="LIB Benchmark" isAnimationActive={false} />
                       {scenarioResults.map((sr) => {
                         const color = colorMap.get(sr.params.name) || "#888";
@@ -941,6 +982,9 @@ export default function ComparisonPanel({
                       <span className="text-[9px] text-[var(--text-tertiary)]">LIB</span>
                     </div>
                   </div>
+                  {earlierReported.length > 0 && (
+                    <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+                  )}
                 </div>
               </div>
 
@@ -953,7 +997,7 @@ export default function ComparisonPanel({
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={cropBarData} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
-                      <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${v}`} />
+                      <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoney(v)} />
                       <YAxis type="category" dataKey="crop" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} width={60} />
                       <Tooltip content={<ComparisonTooltip />} />
                       {scenarioResults.map((sr) => {
@@ -1005,7 +1049,7 @@ export default function ComparisonPanel({
                         { label: "Total Farmers", fmt: (r: YearlyResult) => formatNumber(r.totalFarmers), val: (r: YearlyResult) => r.totalFarmers },
                         { label: "% Above LIB", fmt: (r: YearlyResult) => formatPercent(r.totalPctAboveLIB), val: (r: YearlyResult) => r.totalPctAboveLIB },
                         { label: "# Above LIB", fmt: (r: YearlyResult) => formatNumber(r.totalAboveLIB), val: (r: YearlyResult) => r.totalAboveLIB },
-                        { label: "Moved Above LIB", fmt: (r: YearlyResult) => `+${formatNumber(r.totalMovedAboveLIB)}`, val: (r: YearlyResult) => r.totalMovedAboveLIB },
+                        { label: `Moved Above LIB since ${anchorYear}`, fmt: (r: YearlyResult) => `+${formatNumber(r.totalMovedAboveLIB)}`, val: (r: YearlyResult) => r.totalMovedAboveLIB },
                         { label: "Avg Income", fmt: (r: YearlyResult) => formatUSD(r.totalAvgIncome), val: (r: YearlyResult) => r.totalAvgIncome },
                         { label: "Avg LIB Gap", fmt: (r: YearlyResult) => formatUSD(r.totalAvgLIBGap), val: (r: YearlyResult) => r.totalAvgLIBGap },
                         { label: "T1 % Above LIB", fmt: (r: YearlyResult) => formatPercent(r.t1PctAboveLIB), val: (r: YearlyResult) => r.t1PctAboveLIB },

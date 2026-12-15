@@ -11,7 +11,7 @@ import BentoGrid from "@/components/layout/BentoGrid";
 import { DollarSign, TrendingUp, BarChart3, Wheat } from "lucide-react";
 import { useAuth } from "@/providers/AuthProvider";
 import { mean, median } from "@/lib/utils/statistics";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatMoneyRange, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { CROP_COLORS, CROP_NAMES, CROPS } from "@/lib/data/constants";
 import type { Farmer } from "@/lib/data/types";
 const CROP_INCOME_KEYS: Record<string, keyof Farmer> = {
@@ -51,13 +51,13 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
       .map((f) => f[key] as number | null)
       .filter((v): v is number => v != null && v > 0);
     const bins = [
-      { range: "< $50", min: 0, max: 50, count: 0 },
-      { range: "$50-200", min: 50, max: 200, count: 0 },
-      { range: "$200-500", min: 200, max: 500, count: 0 },
-      { range: "$500-1K", min: 500, max: 1000, count: 0 },
-      { range: "$1K-2K", min: 1000, max: 2000, count: 0 },
-      { range: "$2K+", min: 2000, max: Infinity, count: 0 },
-    ];
+      { min: 0, max: 50, count: 0 },
+      { min: 50, max: 200, count: 0 },
+      { min: 200, max: 500, count: 0 },
+      { min: 500, max: 1000, count: 0 },
+      { min: 1000, max: 2000, count: 0 },
+      { min: 2000, max: Infinity, count: 0 },
+    ].map((b) => ({ ...b, range: formatMoneyRange(b.min, b.max) }));
     for (const v of vals) {
       for (const bin of bins) {
         if (v >= bin.min && v < bin.max) {
@@ -86,8 +86,8 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
     }
     return {
       scatterData: sampled.map((f) => ({
-        x: f.totalExpensesUsd!,
-        y: f.totalIncomeUsd!,
+        x: toDisplayMoney(f.totalExpensesUsd!),
+        y: toDisplayMoney(f.totalIncomeUsd!),
         name: isAdmin ? f.name : "Farmer",
         color: CROP_COLORS[activeCrop],
       })),
@@ -108,7 +108,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
     }
     const maxAvgIncome = Math.max(...Object.values(cropAvgs), 1);
 
-    const metrics = ["Growers", "Avg Income", "Avg Profit %", "Participation %"];
+    const metrics = ["Growers", "Avg Net Income", "Avg Profit %", "Participation %"];
     return metrics.map((metric) => {
       const row: { subject: string; [key: string]: number | string } = { subject: metric };
       for (const crop of CROPS) {
@@ -121,7 +121,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
 
         if (metric === "Growers") {
           row[crop] = growers.length;
-        } else if (metric === "Avg Income") {
+        } else if (metric === "Avg Net Income") {
           row[crop] = incomes.length ? Math.round(mean(incomes)) : 0;
         } else if (metric === "Avg Profit %") {
           // Normalized: ratio of avg income to max crop avg income
@@ -147,8 +147,8 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
   );
   const scatterTableData: TableRow[] = useMemo(
     () => isAdmin
-      ? scatterData.slice(0, 50).map((d) => ({ Farmer: d.name || "—", "Expenses ($)": Math.round(d.x), "Income ($)": Math.round(d.y) }))
-      : scatterData.slice(0, 50).map((d, i) => ({ "#": i + 1, "Expenses ($)": Math.round(d.x), "Income ($)": Math.round(d.y) })),
+      ? scatterData.slice(0, 50).map((d) => ({ Farmer: d.name || "—", [`Expenses (${moneyCode()})`]: Math.round(d.x), [`Income (${moneyCode()})`]: Math.round(d.y) }))
+      : scatterData.slice(0, 50).map((d, i) => ({ "#": i + 1, [`Expenses (${moneyCode()})`]: Math.round(d.x), [`Income (${moneyCode()})`]: Math.round(d.y) })),
     [scatterData, isAdmin]
   );
   const radarTableData: TableRow[] = useMemo(
@@ -219,7 +219,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
           accent={CROP_COLORS[activeCrop]}
         />
         <KPICard
-          label="Median Income"
+          label="Median Net Income"
           value={cropKpis.medianIncome}
           formatter={formatUSD}
           icon={<TrendingUp size={16} />}
@@ -262,8 +262,8 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
           >
             <ScatterPlotChart
               data={scatterData}
-              xLabel="Expenses (USD)"
-              yLabel="Income (USD)"
+              xLabel={`Expenses (${moneyCode()})`}
+              yLabel={`Income (${moneyCode()})`}
               height={160}
               tooltipTitle={`${CROP_NAMES[activeCrop]} Economics`}
             />

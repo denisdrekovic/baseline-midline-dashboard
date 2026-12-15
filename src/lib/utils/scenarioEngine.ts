@@ -40,9 +40,18 @@ const CROP_INCOME_KEYS: Record<string, keyof Farmer> = {
   mustard: "mustardNetIncome",
 };
 
-// Living income benchmark: $4,933.50/year household total
-// Original pipeline: above_LIB = 'Yes' when total_net_income_usd > 4933.50
-const LIB_HH_ANNUAL = 4933.50;
+// Living income benchmark for a six-person household, in USD, scaled to each household's size
+// the way both rounds' Above LIB flags are (2024: report benchmark USD 5,439; 2026: LIB study INR 433,504 = USD 4,538.79).
+// The caller passes the active round's figure; the default is the 2024 one.
+const DEFAULT_LIB_FOR_SIX = 5439;
+// Both converters write netIncomeDaily = net income / 365 and netIncomeDailyIndividual = that / household size,
+// so their ratio recovers the household size without a separate field.
+function householdSize(f: Farmer): number {
+  const a = f.netIncomeDaily, b = f.netIncomeDailyIndividual;
+  if (a == null || b == null || !isFinite(a) || !isFinite(b) || b === 0) return 6;
+  const n = Math.round(a / b);
+  return n >= 1 && n <= 30 ? n : 6;
+}
 
 /* ────────────────────────────────────────────────────────────────────────────
  * METHODOLOGY NOTES (also displayed in UI)
@@ -167,8 +176,9 @@ export const METHODOLOGY: {
  * Run a composite scenario. All effects are computed as independent,
  * additive deltas from the baseline income — no compounding between parameters.
  */
-export function runScenario(farmers: Farmer[], params: ScenarioParams): ScenarioResult {
+export function runScenario(farmers: Farmer[], params: ScenarioParams, libForSixUsd: number = DEFAULT_LIB_FOR_SIX): ScenarioResult {
   const withIncome = farmers.filter((f) => f.totalNetIncomeUsd != null);
+  const libThreshold = (f: Farmer) => (libForSixUsd / 6) * householdSize(f);
   if (withIncome.length === 0) {
     return {
       currentAvgIncome: 0,
@@ -262,13 +272,11 @@ export function runScenario(farmers: Farmer[], params: ScenarioParams): Scenario
   const projectedAvg = mean(projectedIncomes);
   const projectedMed = median(projectedIncomes);
 
-  // LIB check: household total income > $4,933.50 (matches data pipeline)
-  const currentAboveLIB = withIncome.filter((f) => {
-    return f.totalNetIncomeUsd! > LIB_HH_ANNUAL;
-  }).length;
+  // LIB check: the round's benchmark scaled to household size, the same rule as the data files' Above LIB flag
+  const currentAboveLIB = withIncome.filter((f) => f.aboveLIB === "Yes").length;
 
-  const projectedAboveLIB = projectedIncomes.filter((income) => {
-    return income > LIB_HH_ANNUAL;
+  const projectedAboveLIB = projectedIncomes.filter((income, i) => {
+    return income >= libThreshold(withIncome[i]);
   }).length;
 
   // ── Build breakdown (population-level summary per parameter) ──

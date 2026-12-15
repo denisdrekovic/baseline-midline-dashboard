@@ -1,8 +1,10 @@
 /**
  * Comparison Insights Engine
  *
- * Generates local, rule-based analysis of multi-scenario comparison results.
- * No API calls — all analysis is computed from the scenario engine output.
+ * Generates local, rule-based descriptions of multi-scenario comparison results:
+ * what each scenario assumes, what it yields and where it differs from Business
+ * as Usual. No API calls, no recommendations — all text is computed from the
+ * scenario engine output.
  */
 
 import type {
@@ -10,8 +12,9 @@ import type {
   LIBScenarioResult,
   YearlyResult,
   ModeledCrop,
+  CropLever,
 } from "./libScenarioEngine";
-import { MODELED_CROPS } from "./libScenarioEngine";
+import { LEVER_CROPS, MAX_T2_FARMERS, BASELINE_YEAR } from "./libScenarioEngine";
 import { formatPercent, formatUSD, formatNumber } from "./formatters";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -20,7 +23,7 @@ export interface ComparisonInsight {
   id: string;
   title: string;
   description: string;
-  category: "winner" | "delta" | "risk" | "recommendation";
+  category: "winner" | "delta" | "risk" | "assumption";
   severity: "high" | "medium" | "low";
   scenarioName?: string;
   metric?: string;
@@ -29,10 +32,12 @@ export interface ComparisonInsight {
 }
 
 export interface ComparisonInsights {
-  bestPerformer: ComparisonInsight;
+  /** The scenario with the highest programme share above LIB in the target year */
+  highestShare: ComparisonInsight;
   keyDeltas: ComparisonInsight[];
   riskFactors: ComparisonInsight[];
-  recommendations: ComparisonInsight[];
+  /** One card per scenario: its lever settings and what they yield */
+  assumptions: ComparisonInsight[];
   summary: string;
 }
 
@@ -63,25 +68,43 @@ function trajectoryDirection(
   return trend > 0 ? "improving" : "declining";
 }
 
-/** Summarize which levers are active in a scenario */
-function summarizeLevers(params: LIBScenarioParams): string {
-  const parts: string[] = [];
-  const crops = Object.entries(params.crops) as [ModeledCrop, { yieldChange: number; priceChange: number; costChange: number; acreageChange: number }][];
-  const activeCrops = crops.filter(
-    ([, c]) => c.yieldChange !== 0 || c.priceChange !== 0 || c.costChange !== 0 || c.acreageChange !== 0
-  );
-  if (activeCrops.length > 0) {
-    const names = activeCrops.map(([name]) => name);
-    parts.push(`crop adjustments (${names.join(", ")})`);
-  }
-  if (params.otherOnFarmChange !== 0) parts.push(`other on-farm income ${params.otherOnFarmChange > 0 ? "+" : ""}${params.otherOnFarmChange}%`);
-  if (params.includeT1Legacy) parts.push("T1 legacy included");
-  const t2Total = Object.values(params.t2YearlyIntake).reduce((a, b) => a + b, 0);
-  if (t2Total > 0) parts.push(`${formatNumber(t2Total)} T2 intake`);
-  return parts.length > 0 ? parts.join(", ") : "no lever changes";
+const CROP_LABEL: Record<ModeledCrop, string> = {
+  mint: "mint", rice: "rice", potato: "potato", wheat: "wheat", mustard: "mustard",
+};
+
+function signed(v: number): string {
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
-/** Find which crop has the biggest improvement in a scenario vs BAU */
+function cropLeverText(crop: ModeledCrop, c: CropLever): string | null {
+  const parts: string[] = [];
+  if (c.yieldChange !== 0) parts.push(`yield ${signed(c.yieldChange)}`);
+  if (c.priceChange !== 0) parts.push(`price ${signed(c.priceChange)}`);
+  if (c.costChange !== 0) parts.push(`cost ${signed(c.costChange)}`);
+  if (c.acreageChange !== 0) parts.push(`area ${signed(c.acreageChange)}`);
+  return parts.length > 0 ? `${CROP_LABEL[crop]} ${parts.join(", ")}` : null;
+}
+
+/** The lever settings a scenario assumes, as a sentence fragment */
+export function summarizeLevers(params: LIBScenarioParams): string {
+  const parts: string[] = [];
+  const cropParts = LEVER_CROPS.map((crop) => cropLeverText(crop, params.crops[crop])).filter((p): p is string => p != null);
+  if (cropParts.length > 0) parts.push(cropParts.join("; "));
+  if (params.otherOnFarmChange !== 0) parts.push(`other on-farm income ${signed(params.otherOnFarmChange)}`);
+  if (params.offFarmChange !== 0) parts.push(`off-farm income ${signed(params.offFarmChange)}`);
+  const t2Total = Object.values(params.t2YearlyIntake).reduce((a, b) => a + b, 0);
+  parts.push(
+    t2Total > MAX_T2_FARMERS
+      ? `${formatNumber(t2Total)} T-2 intake (capped at ${formatNumber(MAX_T2_FARMERS)})`
+      : `${formatNumber(t2Total)} T-2 intake`,
+  );
+  const offboarded = Object.values(params.t1Offboarding ?? {}).reduce((a, b) => a + b, 0);
+  if (params.includeT1Legacy && offboarded > 0) parts.push(`${formatNumber(offboarded)} T-1 farmers offboarded to Legacy`);
+  if (params.cropTenureRamps) parts.push("custom T-2 tenure ramps");
+  return parts.join("; ");
+}
+
+/** Find which crop differs most from BAU in a scenario */
 function topCropDelta(
   scenario: LIBScenarioResult,
   bau: LIBScenarioResult
@@ -106,8 +129,10 @@ export function generateComparisonInsights(
   const bau = findBAU(results);
   const others = nonBAU(results);
   const bauSummary = bau?.result.summary;
+  const targetYear = results[0]?.params.targetYear ?? BASELINE_YEAR;
+  const anchorYear = results[0]?.params.anchorYear ?? BASELINE_YEAR;
 
-  // ── 1. Best Performer ──
+  // ── 1. Highest share above LIB ──
   let bestName = "Business as Usual";
   let bestPct = bauSummary?.totalPctAboveLIB ?? 0;
   let bestDelta = 0;
@@ -125,13 +150,13 @@ export function generateComparisonInsights(
   const bestLevers = bestSR ? summarizeLevers(bestSR.params) : "";
   const bestMoved = bestSR ? bestSR.result.summary.totalMovedAboveLIB : 0;
 
-  const bestPerformer: ComparisonInsight = {
-    id: "best-performer",
-    title: "Best Performing Scenario",
+  const highestShare: ComparisonInsight = {
+    id: "highest-share",
+    title: `Highest share above LIB in ${targetYear}`,
     description:
       bestName === "Business as Usual"
-        ? "No scenario outperforms the Business as Usual baseline. Consider adjusting lever settings for more ambitious strategies."
-        : `${bestName} achieves ${formatPercent(bestPct)} of households above LIB — a ${formatPercent(bestDelta, 1)} improvement over BAU. It moves ${formatNumber(bestMoved)} additional households above the benchmark through ${bestLevers}.`,
+        ? `No scenario reaches a higher programme share above LIB than Business as Usual (${formatPercent(bestPct)} in ${targetYear}).`
+        : `${bestName} reaches ${formatPercent(bestPct)} of programme households above LIB in ${targetYear}, ${bestDelta.toFixed(1)} percentage points above Business as Usual, with ${formatNumber(bestMoved)} households moved above the benchmark since ${anchorYear}. It assumes ${bestLevers}.`,
     category: "winner",
     severity: "high",
     scenarioName: bestName,
@@ -146,7 +171,7 @@ export function generateComparisonInsights(
     { key: "totalPctAboveLIB", label: "% Above LIB", fmt: (v) => formatPercent(v, 1) },
     { key: "totalAvgIncome", label: "Avg Income", fmt: (v) => formatUSD(v) },
     { key: "totalAvgLIBGap", label: "Avg LIB Gap", fmt: (v) => formatUSD(v) },
-    { key: "totalMovedAboveLIB", label: "Moved Above LIB", fmt: (v) => formatNumber(v) },
+    { key: "totalMovedAboveLIB", label: `Moved Above LIB since ${anchorYear}`, fmt: (v) => formatNumber(v) },
     { key: "t1PctAboveLIB", label: "T1 % Above LIB", fmt: (v) => formatPercent(v, 1) },
     { key: "t2PctAboveLIB", label: "T2 % Above LIB", fmt: (v) => formatPercent(v, 1) },
   ];
@@ -176,12 +201,10 @@ export function generateComparisonInsights(
   for (const d of allDeltas.slice(0, 5)) {
     if (d.absDelta < 0.01) continue;
     const direction = d.delta > 0 ? "+" : "";
-    // For LIB Gap, lower is better
-    const isPositive = d.metricKey === "totalAvgLIBGap" ? d.delta < 0 : d.delta > 0;
     keyDeltas.push({
       id: `delta-${d.name}-${d.metricKey}`,
       title: `${d.metric}: ${d.name}`,
-      description: `${d.name} reaches ${d.fmt(d.value)} (${direction}${d.fmt(d.delta)} vs BAU) — ${isPositive ? "an improvement" : "a decline"} on this metric.`,
+      description: `${d.name} reaches ${d.fmt(d.value)} in ${targetYear}, ${direction}${d.fmt(d.delta)} against Business as Usual.`,
       category: "delta",
       severity: d.absDelta > 10 ? "high" : d.absDelta > 3 ? "medium" : "low",
       scenarioName: d.name,
@@ -191,58 +214,56 @@ export function generateComparisonInsights(
     });
   }
 
-  // ── 3. Risk Factors ──
+  // ── 3. Points to note (descriptive) ──
   const riskFactors: ComparisonInsight[] = [];
 
   for (const sr of others) {
     const s = sr.result.summary;
 
-    // Risk: T2 regression
     if (bauSummary && s.t2PctAboveLIB < bauSummary.t2PctAboveLIB) {
       riskFactors.push({
-        id: `risk-t2-regression-${sr.params.name}`,
-        title: "T2 Regression Risk",
-        description: `${sr.params.name} shows T2 farmers at ${formatPercent(s.t2PctAboveLIB)} above LIB, which is ${formatPercent(bauSummary.t2PctAboveLIB - s.t2PctAboveLIB, 1)} below the BAU baseline. This strategy may negatively impact T2 outcomes.`,
+        id: `risk-t2-below-bau-${sr.params.name}`,
+        title: "T2 share below Business as Usual",
+        description: `${sr.params.name} has ${formatPercent(s.t2PctAboveLIB)} of T2 farmers above LIB in ${targetYear}, ${(bauSummary.t2PctAboveLIB - s.t2PctAboveLIB).toFixed(1)} percentage points below the Business as Usual figure.`,
         category: "risk",
         severity: "high",
         scenarioName: sr.params.name,
       });
     }
 
-    // Risk: LIB gap widening
     if (bauSummary && s.totalAvgLIBGap > bauSummary.totalAvgLIBGap) {
       riskFactors.push({
         id: `risk-gap-widening-${sr.params.name}`,
-        title: "LIB Gap Widening",
-        description: `${sr.params.name} has an average LIB gap of ${formatUSD(s.totalAvgLIBGap)}, which is ${formatUSD(s.totalAvgLIBGap - bauSummary.totalAvgLIBGap)} wider than BAU. The poorest households may fall further behind.`,
+        title: "Wider LIB gap than Business as Usual",
+        description: `${sr.params.name} leaves an average gap of ${formatUSD(s.totalAvgLIBGap)} among households below LIB in ${targetYear}, ${formatUSD(s.totalAvgLIBGap - bauSummary.totalAvgLIBGap)} wider than Business as Usual.`,
         category: "risk",
         severity: "medium",
         scenarioName: sr.params.name,
       });
     }
 
-    // Risk: declining trajectory
     const dir = trajectoryDirection(sr.result.yearlyResults, "totalPctAboveLIB");
     if (dir === "declining") {
       riskFactors.push({
         id: `risk-declining-${sr.params.name}`,
-        title: "Declining Trajectory",
-        description: `${sr.params.name} shows a declining trend in % households above LIB in later years. Gains may not be sustained over the full projection period.`,
+        title: "Share above LIB falls in the last three years",
+        description: `${sr.params.name} shows a lower % of programme households above LIB in ${targetYear} than two years earlier, so the projection does not hold its earlier level over the full period.`,
         category: "risk",
         severity: "medium",
         scenarioName: sr.params.name,
       });
     }
 
-    // Risk: extreme lever settings
-    const extremeCrops = (Object.entries(sr.params.crops) as [ModeledCrop, { yieldChange: number; priceChange: number; costChange: number; acreageChange: number }][])
-      .filter(([, c]) => Math.abs(c.yieldChange) > 40 || Math.abs(c.priceChange) > 40);
+    const extremeCrops = LEVER_CROPS.filter((crop) => {
+      const c = sr.params.crops[crop];
+      return Math.abs(c.yieldChange) > 40 || Math.abs(c.priceChange) > 40;
+    });
     if (extremeCrops.length > 0) {
-      const names = extremeCrops.map(([n]) => n).join(", ");
+      const names = extremeCrops.map((c) => CROP_LABEL[c]).join(", ");
       riskFactors.push({
         id: `risk-extreme-${sr.params.name}`,
-        title: "Aggressive Lever Settings",
-        description: `${sr.params.name} uses aggressive settings for ${names} (>40% yield or price change). These improvements may be difficult to achieve in practice.`,
+        title: "Yield or price change above 40%",
+        description: `${sr.params.name} assumes a yield or price change above 40% for ${names}, outside the range the other scenarios use.`,
         category: "risk",
         severity: "low",
         scenarioName: sr.params.name,
@@ -250,121 +271,54 @@ export function generateComparisonInsights(
     }
   }
 
-  // ── 4. Recommendations ──
-  const recommendations: ComparisonInsight[] = [];
-
-  // Recommendation: best T1 vs best T2
-  let bestT1Name = "";
-  let bestT1Val = 0;
-  let bestT2Name = "";
-  let bestT2Val = 0;
-  for (const sr of results) {
-    if (sr.result.summary.t1PctAboveLIB > bestT1Val) {
-      bestT1Val = sr.result.summary.t1PctAboveLIB;
-      bestT1Name = sr.params.name;
-    }
-    if (sr.result.summary.t2PctAboveLIB > bestT2Val) {
-      bestT2Val = sr.result.summary.t2PctAboveLIB;
-      bestT2Name = sr.params.name;
-    }
-  }
-
-  if (bestT1Name && bestT2Name && bestT1Name !== bestT2Name) {
-    recommendations.push({
-      id: "rec-hybrid",
-      title: "Consider a Hybrid Strategy",
-      description: `${bestT1Name} performs best for T1 farmers (${formatPercent(bestT1Val)}) while ${bestT2Name} leads on T2 (${formatPercent(bestT2Val)}). A hybrid approach combining ${bestT1Name}'s crop strategy with ${bestT2Name}'s T2 intake plan could optimize outcomes across both tiers.`,
-      category: "recommendation",
-      severity: "high",
-    });
-  }
-
-  // Recommendation: top crop opportunity
-  if (bau) {
-    let topCrop: { name: string; crop: string; delta: number } | null = null;
-    for (const sr of others) {
-      const cd = topCropDelta(sr.result, bau.result);
-      if (cd && (!topCrop || cd.delta > topCrop.delta)) {
-        topCrop = { name: sr.params.name, ...cd };
-      }
-    }
-    if (topCrop && topCrop.delta > 0) {
-      recommendations.push({
-        id: "rec-top-crop",
-        title: `Prioritize ${topCrop.crop.charAt(0).toUpperCase() + topCrop.crop.slice(1)} Improvements`,
-        description: `${topCrop.crop.charAt(0).toUpperCase() + topCrop.crop.slice(1)} shows the highest income improvement of ${formatUSD(topCrop.delta)}/farmer in the ${topCrop.name} scenario. Focusing extension efforts and input subsidies on this crop could maximize per-farmer income gains.`,
-        category: "recommendation",
-        severity: "medium",
-      });
-    }
-  }
-
-  // Recommendation: T2 intake level
-  const t2Totals = others.map((sr) => ({
-    name: sr.params.name,
-    total: Object.values(sr.params.t2YearlyIntake).reduce((a, b) => a + b, 0),
-    t2Pct: sr.result.summary.t2PctAboveLIB,
-  }));
-  const highT2 = t2Totals.filter((t) => t.total > 8000);
-  const lowT2 = t2Totals.filter((t) => t.total < 5000);
-  if (highT2.length > 0 && lowT2.length > 0) {
-    const highBest = highT2.reduce((a, b) => (a.t2Pct > b.t2Pct ? a : b));
-    const lowBest = lowT2.reduce((a, b) => (a.t2Pct > b.t2Pct ? a : b));
-    if (lowBest.t2Pct > highBest.t2Pct) {
-      recommendations.push({
-        id: "rec-t2-quality",
-        title: "Quality Over Quantity for T2",
-        description: `${lowBest.name} (${formatNumber(lowBest.total)} T2 intake) achieves better T2 outcomes (${formatPercent(lowBest.t2Pct)}) than ${highBest.name} (${formatNumber(highBest.total)} intake, ${formatPercent(highBest.t2Pct)}). Smaller cohorts with deeper support may be more effective.`,
-        category: "recommendation",
-        severity: "medium",
-      });
-    }
-  }
-
-  // General recommendation if no risks
-  if (riskFactors.length === 0 && recommendations.length < 2) {
-    recommendations.push({
-      id: "rec-general",
-      title: "All Scenarios Show Positive Trends",
-      description: "Every scenario improves on BAU without significant risk flags. Consider running the best-performing strategy as a pilot before full-scale implementation to validate assumptions.",
-      category: "recommendation",
+  // ── 4. What each scenario assumes and yields ──
+  const assumptions: ComparisonInsight[] = results.map((sr) => {
+    const s = sr.result.summary;
+    const cd = bau && sr !== bau ? topCropDelta(sr.result, bau.result) : null;
+    const cropNote = cd && Math.abs(cd.delta) >= 1
+      ? ` The largest per-crop difference from Business as Usual is ${CROP_LABEL[cd.crop as ModeledCrop] ?? cd.crop} at ${cd.delta > 0 ? "+" : ""}${formatUSD(cd.delta)} per T1 grower.`
+      : "";
+    return {
+      id: `assumption-${sr.params.name}`,
+      title: sr.params.name,
+      description: `Assumes ${summarizeLevers(sr.params)}. By ${targetYear} it yields ${formatPercent(s.totalPctAboveLIB)} of programme households above LIB (${formatNumber(s.totalAboveLIB)} of ${formatNumber(s.totalFarmers)}), an average income of ${formatUSD(s.totalAvgIncome)} and ${formatNumber(s.totalMovedAboveLIB)} households moved above since ${anchorYear}.${cropNote}`,
+      category: "assumption",
       severity: "low",
-    });
-  }
+      scenarioName: sr.params.name,
+    };
+  });
 
-  // ── 5. Executive Summary ──
-  const summary = buildSummary(bestPerformer, keyDeltas, riskFactors, recommendations, results.length);
+  // ── 5. Summary ──
+  const summary = buildSummary(highestShare, keyDeltas, riskFactors, results.length, targetYear);
 
-  return { bestPerformer, keyDeltas, riskFactors, recommendations, summary };
+  return { highestShare, keyDeltas, riskFactors, assumptions, summary };
 }
 
 function buildSummary(
   best: ComparisonInsight,
   deltas: ComparisonInsight[],
   risks: ComparisonInsight[],
-  recs: ComparisonInsight[],
-  count: number
+  count: number,
+  targetYear: number,
 ): string {
   const parts: string[] = [];
-  parts.push(`Across ${count} scenarios compared, ${best.scenarioName || "Business as Usual"} emerges as the strongest performer`);
+  parts.push(`Across the ${count} scenarios compared, ${best.scenarioName || "Business as Usual"} has the highest programme share above LIB in ${targetYear}, at ${formatPercent(best.value ?? 0)}`);
   if (best.delta && best.delta > 0) {
-    parts.push(` with a ${formatPercent(best.delta, 1)} improvement in households above the Living Income Benchmark.`);
+    parts.push(`, ${best.delta.toFixed(1)} percentage points above Business as Usual.`);
   } else {
     parts.push(".");
   }
 
   if (deltas.length > 0) {
     const top = deltas[0];
-    parts.push(` The most significant change is in ${top.metric} for ${top.scenarioName}.`);
+    parts.push(` The largest difference from Business as Usual is in ${top.metric} for ${top.scenarioName}.`);
   }
 
   if (risks.length > 0) {
-    parts.push(` However, ${risks.length} risk factor${risks.length > 1 ? "s were" : " was"} identified that should be monitored.`);
+    parts.push(` ${risks.length} point${risks.length > 1 ? "s" : ""} to note ${risks.length > 1 ? "are" : "is"} listed below.`);
   }
 
-  if (recs.length > 0) {
-    parts.push(` Key recommendation: ${recs[0].title.toLowerCase()}.`);
-  }
+  parts.push(" Each scenario's lever settings and results are listed under Scenario assumptions.");
 
   return parts.join("");
 }

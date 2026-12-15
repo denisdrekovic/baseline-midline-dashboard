@@ -1,16 +1,21 @@
 import { Farmer } from "../data/types";
 import { mean, percentile, median, sum, isAboveLIB } from "./statistics";
+import { formatMoney, moneyCode } from "./formatters";
+
+export type PredictionValueFormat = "money" | "number" | "percent";
 
 export interface Prediction {
   id: string;
   title: string;
   description: string;
-  confidence: number; // 0-100
-  impact: "high" | "medium" | "low";
   category: "income" | "productivity" | "risk" | "opportunity";
   metric?: string;
   currentValue?: number;
   predictedValue?: number;
+  /** How currentValue and predictedValue are displayed; money by default */
+  valueFormat?: PredictionValueFormat;
+  /** Headings for the two values */
+  valueLabels?: [string, string];
   change?: number; // percentage
 }
 
@@ -45,7 +50,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
   const isHighGAP = (f: Farmer) =>
     f.practiceAdoption === "40-70%" || f.practiceAdoption === ">70";
 
-  // 1. T-1 GAP Adoption → Income Uplift (the strongest actionable lever)
+  // 1. T-1 GAP adopters vs non-adopters
   if (t1.length > 20) {
     const t1GAP = t1.filter((f) => isHighGAP(f) && f.totalNetIncomeUsd != null);
     const t1NoGAP = t1.filter((f) => !isHighGAP(f) && f.totalNetIncomeUsd != null);
@@ -54,20 +59,15 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       const noGapAvg = mean(t1NoGAP.map((f) => f.totalNetIncomeUsd!));
       const uplift = noGapAvg > 0 ? ((gapAvg - noGapAvg) / noGapAvg) * 100 : 0;
       const adoptionRate = (t1GAP.length / t1.length) * 100;
-      const unadoptedCount = t1NoGAP.length;
-      // If all non-adopters reached half the adoption premium
-      const projectedIncome = noGapAvg + (gapAvg - noGapAvg) * 0.4;
-      const projectedChange = noGapAvg > 0 ? ((projectedIncome - noGapAvg) / noGapAvg) * 100 : 0;
       predictions.push({
         id: "t1-gap-uplift",
-        title: "T-1 GAP Training → Income Uplift",
-        description: `Only ${adoptionRate.toFixed(0)}% of T-1 farmers practice ≥40% GAP. Adopters earn ${uplift.toFixed(0)}% more ($${Math.round(gapAvg).toLocaleString()} vs $${Math.round(noGapAvg).toLocaleString()}/yr). Scaling GAP training to ${unadoptedCount} non-adopters could lift T-1 incomes by ~${projectedChange.toFixed(0)}%.`,
-        confidence: 78,
-        impact: "high",
+        title: "T-1: GAP adopters vs non-adopters",
+        description: `${adoptionRate.toFixed(0)}% of T-1 farmers (${t1GAP.length}) report the 40%+ GAP adoption band. Their mean net income is ${Math.abs(uplift).toFixed(0)}% ${uplift >= 0 ? "higher" : "lower"} than non-adopters' (${formatMoney(gapAvg)} vs ${formatMoney(noGapAvg)}/yr), an unadjusted difference between groups that also differ in farm size and crop mix.`,
         category: "income",
         currentValue: noGapAvg,
-        predictedValue: projectedIncome,
-        change: projectedChange,
+        predictedValue: gapAvg,
+        valueLabels: ["Non-adopters", "Adopters"],
+        change: uplift,
       });
     }
   }
@@ -87,19 +87,16 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       const largerPerAcre = t1Larger.filter((f) => f.totalAcre > 0 && f.totalNetIncomeUsd != null);
       const smallIncPerAcre = smallPerAcre.length ? mean(smallPerAcre.map((f) => f.totalNetIncomeUsd! / f.totalAcre)) : 0;
       const largerIncPerAcre = largerPerAcre.length ? mean(largerPerAcre.map((f) => f.totalNetIncomeUsd! / f.totalAcre)) : 0;
-      // Project: if small farms reach T-1 larger-farm $/acre efficiency
-      const projectedSmallIncome = smallIncPerAcre > 0 ? smallAvg * (largerIncPerAcre / smallIncPerAcre) * 0.6 + smallAvg * 0.4 : smallAvg;
-      const projectedChangePct = smallAvg > 0 ? ((projectedSmallIncome - smallAvg) / smallAvg) * 100 : 0;
+      const largerVsSmall = smallAvg > 0 ? ((largerAvg - smallAvg) / smallAvg) * 100 : 0;
       predictions.push({
         id: "t1-intensification",
-        title: "T-1 Smallholder Intensification",
-        description: `${smallPct.toFixed(0)}% of T-1 farmers (${t1Small.length}) farm ≤2 acres, earning $${Math.round(smallAvg).toLocaleString()}/yr vs $${Math.round(largerAvg).toLocaleString()} for larger farms. Per-acre income: $${Math.round(smallIncPerAcre).toLocaleString()} vs $${Math.round(largerIncPerAcre).toLocaleString()}. Intensification (higher-value crops, GAP) could close this gap.`,
-        confidence: 74,
-        impact: "high",
+        title: "T-1: farms of 2 acres or less",
+        description: `${smallPct.toFixed(0)}% of T-1 farmers (${t1Small.length}) farm 2 acres or less, with a mean net income of ${formatMoney(smallAvg)}/yr against ${formatMoney(largerAvg)} for larger T-1 farms. Per acre the smaller farms earn ${formatMoney(smallIncPerAcre)} against ${formatMoney(largerIncPerAcre)}, so they earn ${smallIncPerAcre >= largerIncPerAcre ? "more" : "less"} per acre and less in total.`,
         category: "productivity",
         currentValue: smallAvg,
-        predictedValue: projectedSmallIncome,
-        change: projectedChangePct,
+        predictedValue: largerAvg,
+        valueLabels: ["2 acres or less", "Over 2 acres"],
+        change: largerVsSmall,
       });
     }
   }
@@ -118,24 +115,24 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
         const t2LowEmpInc = t2.filter((f) => f.womenEmpowerment < 4 && f.totalNetIncomeUsd != null);
         const t2HighEmpInc = t2.filter((f) => f.womenEmpowerment >= 6 && f.totalNetIncomeUsd != null);
         const corrNote = t2LowEmpInc.length > 5 && t2HighEmpInc.length > 5
-          ? ` Within T-2, high-empowerment households earn $${Math.round(mean(t2HighEmpInc.map((f) => f.totalNetIncomeUsd!))).toLocaleString()}/yr vs $${Math.round(mean(t2LowEmpInc.map((f) => f.totalNetIncomeUsd!))).toLocaleString()} for low-empowerment.`
+          ? ` Within T-2, high-empowerment households earn ${formatMoney(mean(t2HighEmpInc.map((f) => f.totalNetIncomeUsd!)))}/yr vs ${formatMoney(mean(t2LowEmpInc.map((f) => f.totalNetIncomeUsd!)))} for low-empowerment.`
           : "";
         predictions.push({
           id: "t2-empowerment-gap",
           title: "T-2 Women Empowerment Gap",
-          description: `Despite highest incomes, T-2 scores lowest on women empowerment (${t2AvgEmp.toFixed(1)} vs T-1's ${t1AvgEmp.toFixed(1)}). ${t2LowPct.toFixed(0)}% of T-2 households score below 4/8.${corrNote} Gender-inclusive programming could unlock additional household resilience.`,
-          confidence: 82,
-          impact: "high",
+          description: `T-2 has the highest mean income and the lowest mean women's empowerment score (${t2AvgEmp.toFixed(1)} of 8 against T-1's ${t1AvgEmp.toFixed(1)}). ${t2LowPct.toFixed(0)}% of T-2 households score below 4 of 8.${corrNote} This describes the groups cross-sectionally; it is not an estimate of the programme's effect.`,
           category: "opportunity",
           currentValue: t2AvgEmp,
           predictedValue: t1AvgEmp,
+          valueFormat: "number",
+          valueLabels: ["T-2 mean score", "T-1 mean score"],
           change: ((t1AvgEmp - t2AvgEmp) / t2AvgEmp) * 100,
         });
       }
     }
   }
 
-  // 4. T-1 Extreme Poverty Concentration — urgent intervention needed
+  // 4. T-1 income bands
   if (t1.length > 20) {
     const t1ExtremePov = t1.filter((f) => f.incomeCategory === "Below Extreme Poverty");
     const t1ModPov = t1.filter((f) => f.incomeCategory === "Moderate Poverty to LIB");
@@ -148,16 +145,14 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
         : 0;
       predictions.push({
         id: "t1-poverty-concentration",
-        title: "T-1 Extreme Poverty Concentration",
-        description: `${extremePct.toFixed(0)}% of T-1 farmers (${t1ExtremePov.length}) are below the extreme poverty line. However, ${modPct.toFixed(0)}% (${nearLIBCount}) are in the "Moderate Poverty to LIB" band — closest to graduation. Targeting this near-LIB cohort (avg $${Math.round(nearLIBAvg).toLocaleString()}/yr) offers the fastest path to measurable LIB gains.`,
-        confidence: 88,
-        impact: "high",
+        title: "T-1: income bands",
+        description: `${extremePct.toFixed(0)}% of T-1 farmers (${t1ExtremePov.length}) are below the extreme poverty line and ${modPct.toFixed(0)}% (${nearLIBCount}) are in the "Moderate Poverty to LIB" band, the band nearest the benchmark, with a mean net income of ${formatMoney(nearLIBAvg)}/yr.`,
         category: "risk",
       });
     }
   }
 
-  // 5. Potato as key income driver — T-2's advantage, T-1's opportunity
+  // 5. Potato: largest crop income difference between arms
   {
     const t1Potato = t1.filter((f) => f.potatoNetIncome != null && f.potatoNetIncome > 0);
     const t2Potato = t2.filter((f) => f.potatoNetIncome != null && f.potatoNetIncome > 0);
@@ -169,20 +164,19 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       if (t2PotatoAvg > t1PotatoAvg * 1.5) {
         predictions.push({
           id: "potato-income-driver",
-          title: "Potato: Key Income Differentiator",
-          description: `Potato is the largest income gap between groups: T-2 averages $${Math.round(t2PotatoAvg).toLocaleString()} vs T-1's $${Math.round(t1PotatoAvg).toLocaleString()} per grower. ${t1PotatoPct.toFixed(0)}% of T-1 grows potato vs ${t2PotatoPct.toFixed(0)}% of T-2. Expanding potato cultivation and yield efficiency in T-1 could significantly narrow the income gap.`,
-          confidence: 76,
-          impact: "high",
+          title: "Potato: largest crop income difference between arms",
+          description: `Potato shows the largest per-grower income difference between the arms: T-2 growers average ${formatMoney(t2PotatoAvg)} against ${formatMoney(t1PotatoAvg)} for T-1 growers. ${t1PotatoPct.toFixed(0)}% of T-1 farmers grow potato and ${t2PotatoPct.toFixed(0)}% of T-2. The arms differ in farm size and location, so this is an unadjusted difference.`,
           category: "income",
           currentValue: t1PotatoAvg,
           predictedValue: t2PotatoAvg,
+          valueLabels: ["T-1 growers", "T-2 growers"],
           change: t1PotatoAvg > 0 ? ((t2PotatoAvg - t1PotatoAvg) / t1PotatoAvg) * 100 : 0,
         });
       }
     }
   }
 
-  // 6. FPC membership impact (treatment groups only)
+  // 6. FPC membership and income (treatment groups only)
   const fpcYes = treatment.filter((f) => f.fpcMember?.startsWith("1") && f.totalNetIncomeUsd != null);
   const fpcNo = treatment.filter((f) => !f.fpcMember?.startsWith("1") && f.totalNetIncomeUsd != null);
   if (fpcYes.length > 5 && fpcNo.length > 5) {
@@ -193,16 +187,18 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
     if (Math.abs(diff) > 5) {
       predictions.push({
         id: "fpc-impact",
-        title: "FPC Membership Impact",
-        description: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} ($${Math.round(yesAvg).toLocaleString()} vs $${Math.round(noAvg).toLocaleString()}/yr). Only ${fpcRate.toFixed(0)}% of treatment farmers are members — ${diff > 0 ? "expanding" : "reforming"} FPC programs could benefit ${fpcNo.length} non-member farmers.`,
-        confidence: 75,
-        impact: diff > 20 ? "high" : "medium",
+        title: "FPC membership and income, treatment arms",
+        description: `Among treatment farmers, FPC members' mean net income is ${Math.abs(diff).toFixed(0)}% ${diff > 0 ? "higher" : "lower"} than non-members' (${formatMoney(yesAvg)} vs ${formatMoney(noAvg)}/yr). ${fpcRate.toFixed(0)}% of treatment farmers are members (${fpcYes.length} members, ${fpcNo.length} non-members). Membership is self-selected, so this is an unadjusted difference between groups of different composition.`,
         category: "opportunity",
+        currentValue: noAvg,
+        predictedValue: yesAvg,
+        valueLabels: ["Non-members", "Members"],
+        change: diff,
       });
     }
   }
 
-  // 7. T-1 Crop Diversification opportunity
+  // 7. T-1 crop concentration
   const t1SingleCrop = t1.filter((f) => countCrops(f) <= 1);
   const t1SinglePct = t1.length > 0 ? (t1SingleCrop.length / t1.length) * 100 : 0;
   if (t1SingleCrop.length > 10 && t1SinglePct > 15) {
@@ -211,19 +207,17 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
     const divAvg = t1Diversified.length > 5 ? mean(t1Diversified.map((f) => f.totalNetIncomeUsd!)) : null;
     const singleAvg = t1Single.length > 5 ? mean(t1Single.map((f) => f.totalNetIncomeUsd!)) : null;
     const premiumNote = divAvg && singleAvg && singleAvg > 0
-      ? ` T-1 farmers with ≥3 crops earn ${((divAvg / singleAvg - 1) * 100).toFixed(0)}% more ($${Math.round(divAvg).toLocaleString()} vs $${Math.round(singleAvg).toLocaleString()}/yr).`
+      ? ` T-1 farmers with three or more profitable crops have a mean net income ${((divAvg / singleAvg - 1) * 100).toFixed(0)}% higher (${formatMoney(divAvg)} vs ${formatMoney(singleAvg)}/yr), an unadjusted difference that also reflects farm size.`
       : "";
     predictions.push({
       id: "t1-diversification",
-      title: "T-1 Crop Diversification",
-      description: `${t1SinglePct.toFixed(0)}% of T-1 farmers (${t1SingleCrop.length}) rely on ≤1 crop.${premiumNote} Adding high-value crops (potato, mint) could reduce income volatility and boost earnings.`,
-      confidence: 70,
-      impact: "medium",
+      title: "T-1: one profitable crop or none",
+      description: `${t1SinglePct.toFixed(0)}% of T-1 farmers (${t1SingleCrop.length}) had at most one profitable crop in the round.${premiumNote}`,
       category: "opportunity",
     });
   }
 
-  return predictions.sort((a, b) => b.confidence - a.confidence);
+  return predictions;
 }
 
 // ============================================================
@@ -242,7 +236,7 @@ function fmt(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 function fmtUsd(n: number): string {
-  return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  return formatMoney(n);
 }
 function fmtPct(n: number): string {
   return `${n.toFixed(1)}%`;
@@ -793,19 +787,19 @@ function generateEconomicInsights(farmers: Farmer[]): string {
     lines.push(`- **FPC Membership → Income (controlling for farm size)**: FPC members earn ${fmtUsd(yesAvg)}/yr vs ${fmtUsd(noAvg)}/yr for non-members. After normalizing for farm size: ${fmtUsd(yesPerAcre)}/acre (FPC) vs ${fmtUsd(noPerAcre)}/acre (non-FPC) — ${yesPerAcre > noPerAcre ? "FPC members generate more income per unit of land, suggesting market access and collective bargaining effects" : "the FPC income advantage is largely explained by FPC members having larger farms"}.`);
   }
 
-  lines.push(`\n**Policy Implications:**\n`);
+  lines.push(`\n**What the correlations describe (unadjusted):**\n`);
   const recommendations: string[] = [];
   if (farmSizeCorr && farmSizeCorr.strength !== "negligible" && farmSizeCorr.r > 0) {
-    recommendations.push(`Intensification programs for small/marginal farmers (${fmt(farmers.filter((f) => f.farmSizeCategory === "Small" || f.farmSizeCategory === "Marginal").length)}) could close the farm-size income gap without requiring land expansion.`);
+    recommendations.push(`Income rises with farm size; ${fmt(farmers.filter((f) => f.farmSizeCategory === "Small" || f.farmSizeCategory === "Marginal").length)} households farm small or marginal holdings.`);
   }
   if (empCorr && empCorr.strength !== "negligible" && empCorr.r > 0) {
-    recommendations.push(`Women empowerment interventions have a measurable income multiplier effect (elasticity: ${empCorr.elasticity.toFixed(2)}). Targeting the ${fmt(farmers.filter((f) => f.womenEmpowerment < 4).length)} low-empowerment households would yield the highest marginal returns.`);
+    recommendations.push(`Household income and the women's empowerment score move together (elasticity ${empCorr.elasticity.toFixed(2)}, an association, not a causal estimate); ${fmt(farmers.filter((f) => f.womenEmpowerment < 4).length)} households score below 4 of 8.`);
   }
   if (multicrop.length > 0 && monocrop.length > 0) {
-    recommendations.push(`Crop diversification programs for the ${fmt(monocrop.length)} single-crop farmers could reduce income volatility and improve average outcomes.`);
+    recommendations.push(`${fmt(monocrop.length)} households grow a single crop; multi-crop households show a different income distribution in this sample.`);
   }
   if (fpcYes.length > 0 && fpcNo.length > 0) {
-    recommendations.push(`Expanding FPC membership to the ${fmt(fpcNo.length)} non-member farmers, particularly those with high productivity but low market access.`);
+    recommendations.push(`${fmt(fpcNo.length)} households are not FPC members; the member and non-member groups differ in composition, so the income gap between them is unadjusted.`);
   }
   for (let i = 0; i < recommendations.length; i++) {
     lines.push(`${i + 1}. ${recommendations[i]}`);
@@ -952,7 +946,7 @@ function analyzeInequality(farmers: Farmer[]): string {
     lines.push(`- ${fmt(negative)} farmers (${pct(negative, n)}) have negative net income — these households are in debt and require urgent support.`);
   }
   if (gini > 0.4) {
-    lines.push(`- High Gini coefficient (${gini.toFixed(2)}) indicates significant income inequality. Targeted interventions for the bottom quartile would have the highest equity impact.`);
+    lines.push(`- Gini coefficient ${gini.toFixed(2)}: income is unequally distributed within this sample.`);
   }
   lines.push(`- The gap between median (${fmtUsd(p50)}) and mean (${fmtUsd(avgInc)}) of ${fmtUsd(avgInc - p50)} indicates ${avgInc > p50 ? "a few high earners pull the average up — median better represents the 'typical' farmer" : "income is relatively evenly distributed"}.`);
 
@@ -2234,54 +2228,54 @@ function executeIntent(
       const topDriver = corrs.length > 0 ? corrs[0] : null;
 
       const lines: string[] = [];
-      lines.push(`**Data-Driven Recommendations** (${fmt(total)} farmers)\n`);
+      lines.push(`**Where the gaps are** (${fmt(total)} farmers; descriptive, not a programme design)\n`);
 
       // Priority 1: Urgent
       if (negIncome.length > 0) {
         const negAvg = mean(negIncome.map((f) => f.totalNetIncomeUsd!));
-        lines.push(`**🔴 Priority 1: Address negative income households**`);
+        lines.push(`**Negative net income**`);
         lines.push(`- ${fmt(negIncome.length)} farmers (${pct(negIncome.length, total)}) have negative net income (avg: ${fmtUsd(negAvg)}/yr)`);
-        lines.push(`- These households are accumulating debt. Emergency intervention: input subsidies, debt restructuring, or emergency livelihood support.\n`);
+        lines.push(`- Their reported costs exceed the value of their output in the recall year.\n`);
       }
 
       // Priority 2: FPC expansion (if data supports it)
       if (fpcNo.length > 5 && fpcYes2.length > 5) {
         const fpcPremium = mean(fpcYes2.map((f) => f.totalNetIncomeUsd!)) - mean(fpcNo.map((f) => f.totalNetIncomeUsd!));
-        lines.push(`**🟡 Priority 2: Expand FPC membership**`);
-        lines.push(`- ${fmt(fpcNo.length)} non-members could benefit from ${fmtUsd(Math.max(0, fpcPremium))} income premium observed in FPC members`);
-        lines.push(`- Estimated total annual income lift: ${fmtUsd(fpcNo.length * Math.max(0, fpcPremium) * 0.3)} (assuming 30% of gap realized)\n`);
+        lines.push(`**FPC membership**`);
+        lines.push(`- ${fmt(fpcNo.length)} non-members; members' mean net income differs from non-members' by ${fmtUsd(fpcPremium)} (unadjusted, membership is self-selected)`);
+        lines.push(`\n`);
       }
 
       // Priority 3: Empowerment
       if (lowEmpCount.length > 5) {
         const empCorr = corrs.find((c) => c.key === "womenEmpowerment");
-        lines.push(`**🟡 Priority 3: Women empowerment interventions**`);
+        lines.push(`**Women's empowerment score**`);
         lines.push(`- ${fmt(lowEmpCount.length)} households (${pct(lowEmpCount.length, total)}) have empowerment score < 4`);
         if (empCorr && Math.abs(empCorr.r) > 0.1) {
-          lines.push(`- Empowerment correlates with income at r=${empCorr.r.toFixed(2)} — each point improvement is associated with measurable income gains`);
+          lines.push(`- The score and household income correlate at r=${empCorr.r.toFixed(2)}, an association in this sample`);
         }
-        lines.push(`- Focus: financial literacy, decision-making participation, and business skills training\n`);
+        lines.push(`\n`);
       }
 
       // Priority 4: Diversification
       if (singleCrop.length > 10) {
-        lines.push(`**🟢 Priority 4: Crop diversification**`);
+        lines.push(`**Single-crop households**`);
         lines.push(`- ${fmt(singleCrop.length)} farmers (${pct(singleCrop.length, total)}) rely on a single crop`);
-        lines.push(`- Diversified farmers (3+ crops) show lower negative income rates and more stable earnings\n`);
+        lines.push(`- Households with three or more crops show a lower share of negative incomes in this sample\n`);
       }
 
       // Priority 5: LIB gap
       if (belowLIB.length > 0) {
         const belowLIBInc = belowLIB.filter((f) => f.totalNetIncomeUsd != null).map((f) => f.totalNetIncomeUsd!);
         const gap = belowLIBInc.length > 0 ? Math.abs(mean(belowLIBInc)) : 0;
-        lines.push(`**🟢 Priority 5: Close Living Income gap**`);
+        lines.push(`**Below the living income benchmark**`);
         lines.push(`- ${fmt(belowLIB.length)} farmers (${pct(belowLIB.length, total)}) below LIB`);
         lines.push(`- Average income gap to LIB: ~${fmtUsd(gap)}/yr per household\n`);
       }
 
       // Data-driven insight
       if (topDriver) {
-        lines.push(`**📊 Data insight**: The strongest income predictor is **${topDriver.factor}** (r=${topDriver.r.toFixed(2)}). Interventions targeting this factor will have the highest expected return.`);
+        lines.push(`**Strongest correlate of income**: ${topDriver.factor} (r=${topDriver.r.toFixed(2)}), an association in this sample, not a causal estimate.`);
       }
 
       // ── Combined Scenario Projection ──
@@ -2346,9 +2340,9 @@ function executeIntent(
       if (scenarios.length > 0 && baselineAvg !== 0) {
         lines.push(`\n---\n`);
         lines.push(`**📋 Combined Scenario Projection**\n`);
-        lines.push(`If all recommended interventions are implemented simultaneously:\n`);
+        lines.push(`Arithmetic illustration only: if each group below moved to the comparison group's mean (30% of the observed gap), the sample mean would change as follows. These are unadjusted gaps, not expected programme effects.\n`);
 
-        lines.push(`| Intervention | Target Group | Est. Impact/Farmer | Avg Population Effect |`);
+        lines.push(`| Illustrative change | Households | Gap closed per household | Effect on sample mean |`);
         lines.push(`|---|---|---|---|`);
         lines.push(`| **Baseline** | ${fmt(total)} farmers | — | ${fmtUsd(baselineAvg)}/yr |`);
 
@@ -2366,7 +2360,7 @@ function executeIntent(
         const currentBelowLIB = belowLIB.length;
         const estLifted = Math.round(currentBelowLIB * Math.min(Math.abs(changePctReco) / 100, 1) * 0.35);
         lines.push(``);
-        lines.push(`**Living Income Impact:** Currently ${fmt(currentBelowLIB)} farmers (${pct(currentBelowLIB, total)}) below LIB. Combined interventions could lift ~${fmt(estLifted)} above the benchmark.`);
+        lines.push(`**Benchmark arithmetic:** ${fmt(currentBelowLIB)} farmers (${pct(currentBelowLIB, total)}) are below LIB; under the illustration above about ${fmt(estLifted)} would cross it. This is arithmetic on observed gaps, not a projection of programme impact.`);
 
         lines.push(``);
         lines.push(`*Assumptions: FPC premium realized at 30%, empowerment gains at 25%, diversification gains at 20%. Conservative estimates based on observed income differences in the data.*`);
@@ -2695,7 +2689,7 @@ function executeCombinedScenarios(
   lines.push(`- **Yield scenarios**: Yield change affects crop income proportionally (holding prices constant).`);
   lines.push(`- **Combined impact**: Individual effects are summed (additive model). Interaction effects between crops are not modeled.`);
   lines.push(`- **Living Income projections**: Estimated using current income distribution and projected income shifts. Farmers near the LIB threshold are most likely to cross.`);
-  lines.push(`- All values in USD. Based on ${fmt(farmers.length)} farmers in current selection.`);
+  lines.push(`- All values in ${moneyCode()}. Based on ${fmt(farmers.length)} farmers in current selection.`);
   lines.push(`%%/methodology%%`);
 
   return lines.join("\n");
@@ -2737,7 +2731,7 @@ function methodologyNote(intents: ParsedIntent[]): string {
     note = [
       "Analysis is based on baseline survey data.",
       "All statistics are descriptive — means, medians, and distributions from the current filtered population.",
-      "Income figures are annualized USD. Crop data is farmer-reported.",
+      `Income figures are annualized ${moneyCode()}. Crop data is farmer-reported.`,
     ].join("\n");
   }
 

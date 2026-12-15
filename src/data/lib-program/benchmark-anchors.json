@@ -11,8 +11,21 @@
       "referenceMonth": 8,
       "country": "India",
       "currency": "INR",
+      "supersededByAnchorId": "lib-study-2026",
+      "notes": "Mars-anchored LIB study (Oct 2022). Reference month is August, set by the Aug 2024 calibration survey timing — all annual CPI lookups use the August value for their year. Governs locks for years before 2026."
+    },
+    {
+      "id": "lib-study-2026",
+      "studyDate": "2026-10",
+      "studyLabel": "LIB study 2026 (I4DI, 28 October 2026)",
+      "anchorCpi": 0,
+      "anchorLibUsd": 4538.79,
+      "anchorLibInr": 433504,
+      "referenceMonth": 10,
+      "country": "India",
+      "currency": "INR",
       "supersededByAnchorId": null,
-      "notes": "Mars-anchored LIB study (Oct 2022). Reference month is August, set by the Aug 2024 calibration survey timing — all annual CPI lookups use the August value for their year."
+      "notes": "INR 433,504 a year for a six-person household (four adults, two children) at October 2026 prices; USD at 0.01047 per INR, the midline file's rate. Governs locks from 2026 on: the 2026 lock is the study's own figure. anchorCpi 0 means the October 2026 India CPI (combined, 2012 = 100) is not yet recorded; enter it here before locking a year after 2026."
     }
   ]
 }

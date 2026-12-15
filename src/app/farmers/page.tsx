@@ -14,7 +14,7 @@ import ProjectBadge from "@/components/ui/SegmentBadge";
 import ChangeIndicator from "@/components/ui/ChangeIndicator";
 import ComparativeChat from "@/components/dashboard/comparative/ComparativeChat";
 import CropIncomeBarCard from "@/components/charts/CropIncomeBarCard";
-import { formatUSD } from "@/lib/utils/formatters";
+import { formatUSD, formatMoney, formatDisplayMoney, moneyDiff, moneyPctChange, toDisplayMoney } from "@/lib/utils/formatters";
 import { CROP_COLORS, CROP_NAMES, PROJECT_COLORS } from "@/lib/data/constants";
 import { Farmer } from "@/lib/data/types";
 
@@ -114,8 +114,8 @@ export default function FarmersPage() {
           project: bf.project ?? mf.project ?? "",
           baseline: bf,
           midline: mf,
-          incomeChange: mIncome - bIncome,
-          incomeChangePct: bIncome !== 0 ? ((mIncome - bIncome) / Math.abs(bIncome)) * 100 : 0,
+          incomeChange: moneyDiff(bIncome, mIncome),
+          incomeChangePct: moneyPctChange(bIncome, mIncome),
         });
       }
     }
@@ -298,7 +298,7 @@ export default function FarmersPage() {
           <div className="text-xs">
             <span className="text-[var(--text-tertiary)]">Avg income change:</span>
             <span className="font-bold font-mono ml-1" style={{ color: matchedFarmers.reduce((s, m) => s + m.incomeChange, 0) >= 0 ? "#00A17D" : "#910D63" }}>
-              {formatUSD(matchedFarmers.reduce((s, m) => s + m.incomeChange, 0) / matchedFarmers.length)}
+              {formatDisplayMoney(matchedFarmers.reduce((s, m) => s + m.incomeChange, 0) / matchedFarmers.length)}
             </span>
           </div>
           <div className="text-xs">
@@ -403,10 +403,10 @@ export default function FarmersPage() {
                           <td className="px-3 py-2.5 font-medium">{m.name}</td>
                           <td className="px-3 py-2.5 text-[var(--text-secondary)]">{m.village}</td>
                           <td className="px-3 py-2.5 font-mono text-[var(--text-secondary)]">
-                            {formatUSD(m.baseline.totalNetIncomeUsd)}
+                            {formatMoney(m.baseline.totalNetIncomeUsd, "baseline")}
                           </td>
                           <td className="px-3 py-2.5 font-mono font-semibold">
-                            {formatUSD(m.midline.totalNetIncomeUsd)}
+                            {formatMoney(m.midline.totalNetIncomeUsd, "midline")}
                           </td>
                           <td className="px-3 py-2.5">
                             <ChangeIndicator
@@ -673,7 +673,7 @@ export default function FarmersPage() {
                 <div>
                   <div className="text-[10px] font-semibold mb-1" style={{ color: "var(--color-baseline)" }}>Baseline</div>
                   <div className="text-lg font-bold font-mono" style={{ color: "var(--color-baseline)" }}>
-                    {formatUSD(selectedMatch.baseline.totalNetIncomeUsd)}
+                    {formatMoney(selectedMatch.baseline.totalNetIncomeUsd, "baseline")}
                   </div>
                 </div>
                 {/* Center: arrow + change */}
@@ -693,7 +693,7 @@ export default function FarmersPage() {
                       <TrendingDown size={11} />
                     )}
                     <span>
-                      {selectedMatch.incomeChange >= 0 ? "+" : ""}{formatUSD(selectedMatch.incomeChange)}
+                      {selectedMatch.incomeChange >= 0 ? "+" : ""}{formatDisplayMoney(selectedMatch.incomeChange)}
                       {` (${selectedMatch.incomeChangePct >= 0 ? "+" : ""}${selectedMatch.incomeChangePct.toFixed(1)}%)`}
                     </span>
                   </div>
@@ -702,7 +702,7 @@ export default function FarmersPage() {
                 <div className="text-right">
                   <div className="text-[10px] font-semibold mb-1" style={{ color: "var(--color-midline)" }}>Midline</div>
                   <div className="text-xl font-bold font-mono" style={{ color: "var(--color-accent)" }}>
-                    {formatUSD(selectedMatch.midline.totalNetIncomeUsd)}
+                    {formatMoney(selectedMatch.midline.totalNetIncomeUsd, "midline")}
                   </div>
                 </div>
               </div>
@@ -738,19 +738,19 @@ export default function FarmersPage() {
                 rows={CROP_FIELDS.map(({ key, crop }) => ({
                   crop: CROP_NAMES[crop] ?? crop,
                   color: CROP_COLORS[crop] ?? "var(--text-tertiary)",
-                  baseline: Math.max(0, (selectedMatch.baseline[key] as number) || 0),
-                  midline: Math.max(0, (selectedMatch.midline[key] as number) || 0),
+                  baseline: toDisplayMoney(Math.max(0, (selectedMatch.baseline[key] as number) || 0), "baseline"),
+                  midline: toDisplayMoney(Math.max(0, (selectedMatch.midline[key] as number) || 0), "midline"),
                 }))}
                 extras={[
                   {
                     label: "Off-Farm",
-                    baseline: (selectedMatch.baseline.offFarmNetIncome as number) ?? 0,
-                    midline: (selectedMatch.midline.offFarmNetIncome as number) ?? 0,
+                    baseline: toDisplayMoney((selectedMatch.baseline.offFarmNetIncome as number) ?? 0, "baseline"),
+                    midline: toDisplayMoney((selectedMatch.midline.offFarmNetIncome as number) ?? 0, "midline"),
                   },
                   {
                     label: "Livestock",
-                    baseline: (selectedMatch.baseline.livestockIncome as number) ?? 0,
-                    midline: (selectedMatch.midline.livestockIncome as number) ?? 0,
+                    baseline: toDisplayMoney((selectedMatch.baseline.livestockIncome as number) ?? 0, "baseline"),
+                    midline: toDisplayMoney((selectedMatch.midline.livestockIncome as number) ?? 0, "midline"),
                   },
                 ]}
               />

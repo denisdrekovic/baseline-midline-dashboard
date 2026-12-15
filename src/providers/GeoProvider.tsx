@@ -98,6 +98,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
   const geoFiltered = useMemo(() => {
     const allProjActive = projects.length === ALL_PROJECT_TYPES.length;
     return farmers.filter((f) => {
+      if (comparePanelOnly && !panelIds.has(f.id)) return false;
       if (selection.district && f.district !== selection.district) return false;
       if (selection.block && f.block !== selection.block) return false;
       if (selection.village && f.village !== selection.village) return false;
@@ -107,7 +108,7 @@ export function GeoProvider({ children }: { children: ReactNode }) {
       if (farmSizes.length && !farmSizes.includes(f.farmSizeCategory)) return false;
       return true;
     });
-  }, [farmers, selection, genders, projects, castes, farmSizes]);
+  }, [farmers, selection, genders, projects, castes, farmSizes, comparePanelOnly, panelIds]);
 
   /** Apply current geo + demographic filters to any farmer array (cross-round) */
   const geoFilterRound = useCallback(

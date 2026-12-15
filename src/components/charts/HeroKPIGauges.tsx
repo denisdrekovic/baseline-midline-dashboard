@@ -11,7 +11,7 @@
 /* ------------------------------------------------------------------ */
 
 import { useState } from "react";
-import { formatUSD, formatPercent } from "@/lib/utils/formatters";
+import { formatMoney, formatPercent } from "@/lib/utils/formatters";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 export interface HeroKPI {
@@ -32,9 +32,9 @@ interface HeroKPIGaugesProps {
 }
 
 /* ── Helpers ── */
-function fmtValue(v: number, fmt: string): string {
+function fmtValue(v: number, fmt: string, round: "baseline" | "midline"): string {
   switch (fmt) {
-    case "currency": return formatUSD(v);
+    case "currency": return formatMoney(v, round);
     case "percent": return formatPercent(v);
     default: return v.toFixed(2);
   }
@@ -45,6 +45,12 @@ function fmtPctChange(pct: number): string {
   const sign = pct > 0 ? "+" : "";
   if (Math.abs(pct) >= 100) return `${sign}${Math.round(pct)}%`;
   return `${sign}${pct.toFixed(1)}%`;
+}
+/** Share metrics show the change in percentage points; relative change is for money and indices */
+function fmtChange(kpi: { change: number; pctChange: number; format: string }): string {
+  if (kpi.format !== "percent") return fmtPctChange(kpi.pctChange);
+  if (Math.abs(kpi.change) < 0.05) return "0pp";
+  return `${kpi.change > 0 ? "+" : ""}${kpi.change.toFixed(1)}pp`;
 }
 
 function sentiment(pctChange: number, higherIsBetter: boolean): "good" | "bad" | "neutral" {
@@ -90,7 +96,7 @@ function HeroCard({ kpi, isHovered, onHover, onLeave }: {
       <div className="flex items-baseline gap-2">
         <span className="text-[22px] font-bold text-[var(--text-primary)]"
           style={{ fontFamily: "var(--font-heading)", lineHeight: 1.1 }}>
-          {fmtValue(kpi.midline, kpi.format)}
+          {fmtValue(kpi.midline, kpi.format, "midline")}
         </span>
         <span
           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold"
@@ -100,13 +106,13 @@ function HeroCard({ kpi, isHovered, onHover, onLeave }: {
           }}
         >
           {s === "good" ? <TrendingUp size={11} /> : s === "bad" ? <TrendingDown size={11} /> : <Minus size={11} />}
-          {fmtPctChange(kpi.pctChange)}
+          {fmtChange(kpi)}
         </span>
       </div>
 
       {/* Baseline context */}
       <div className="text-[9px] text-[var(--text-quaternary)] mt-0.5">
-        was <span className="font-mono text-[var(--text-tertiary)]">{fmtValue(kpi.baseline, kpi.format)}</span>
+        was <span className="font-mono text-[var(--text-tertiary)]">{fmtValue(kpi.baseline, kpi.format, "baseline")}</span>
       </div>
     </div>
   );
@@ -127,7 +133,7 @@ function CompactMetric({ kpi }: { kpi: HeroKPI }) {
       </span>
       <div className="flex items-center gap-2 shrink-0">
         <span className="text-[10px] font-bold font-mono text-[var(--text-primary)]">
-          {fmtValue(kpi.midline, kpi.format)}
+          {fmtValue(kpi.midline, kpi.format, "midline")}
         </span>
         <span
           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold"
@@ -137,7 +143,7 @@ function CompactMetric({ kpi }: { kpi: HeroKPI }) {
           }}
         >
           {s === "good" ? <TrendingUp size={9} /> : s === "bad" ? <TrendingDown size={9} /> : <Minus size={9} />}
-          {fmtPctChange(kpi.pctChange)}
+          {fmtChange(kpi)}
         </span>
       </div>
     </div>

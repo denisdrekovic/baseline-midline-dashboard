@@ -31,6 +31,7 @@ import MapMetricToggle from "@/components/maps/MapMetricToggle";
 import type { Farmer } from "@/lib/data/types";
 import { mean, isAboveLIB } from "@/lib/utils/statistics";
 import { getRoundDef } from "@/lib/data/round-config";
+import { formatMoney, formatMoneyCompact, formatLibBenchmark, formatLibPerCapita, moneyPctChange, moneyCode } from "@/lib/utils/formatters";
 import { useCropStats } from "@/hooks/useCropStats";
 
 /* ──────────── Helpers ──────────── */
@@ -377,24 +378,21 @@ const METRIC_CONFIGS: Record<MapMetric, MetricConfig> = {
   income: {
     bgColor: "rgba(0,123,255,0.85)",
     shadowColor: "rgba(0,123,255,0.4)",
-    labelFn: (r) => {
-      const k = r.avgIncome / 1000;
-      return k >= 1 ? `$${k.toFixed(1)}k` : `$${Math.round(r.avgIncome)}`;
-    },
+    labelFn: (r) => formatMoneyCompact(r.avgIncome),
     valueFn: (r) => Math.min(r.avgIncome / 50, 100), // normalize to 0-100 for bubble sizing
     farmerDotPositive: "#00A17D",
     farmerDotNegative: "#910D63",
-    farmerClassifyFn: (f) => (f.totalNetIncomeUsd ?? 0) >= 4933.50,
+    farmerClassifyFn: (f) => f.aboveLIB === "Yes",
     legendLarger: "Higher avg income",
     legendSmaller: "Lower avg income",
     legendFooter: "Avg Net Income",
     legendFooterAbbr: "Income",
-    legendFooterFull: "Average Net Income (USD per household, annually)",
+    legendFooterFull: "Average Net Income ({CUR} per household, annually)",
     context: {
       metricNote: "Average total net income per household across all income sources",
       benchmarkLabel: "LIB THRESHOLD",
       benchmarkValue: "{LIB}/yr household",
-      unit: "USD per Household, Annually",
+      unit: "{CUR} per Household, Annually",
       source: {
         title: "Baseline Household Survey",
         url: "",
@@ -402,8 +400,7 @@ const METRIC_CONFIGS: Record<MapMetric, MetricConfig> = {
       formatCurrentAvg: (rd) => {
         const totalFarmers = rd.reduce((s, r) => s + r.count, 0);
         const avg = totalFarmers ? rd.reduce((s, r) => s + r.avgIncome * r.count, 0) / totalFarmers : 0;
-        const k = avg / 1000;
-        return k >= 1 ? `$${k.toFixed(1)}k` : `$${Math.round(avg)}`;
+        return formatMoneyCompact(avg);
       },
     },
   },
@@ -598,7 +595,7 @@ function buildRegionPopupHTML(region: {
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:11px;color:var(--text-tertiary);">Avg Income</span>
-          <span style="font-size:13px;font-weight:700;color:#00A17D;font-family:monospace;">$${Math.round(region.avgIncome).toLocaleString()}</span>
+          <span style="font-size:13px;font-weight:700;color:#00A17D;font-family:monospace;">${formatMoney(region.avgIncome)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:11px;color:var(--text-tertiary);">Male / Female</span>
@@ -632,7 +629,7 @@ function buildFarmerPopupHTML(f: Farmer): string {
       <div style="display:flex;flex-direction:column;gap:4px;">
         <div style="display:flex;justify-content:space-between;">
           <span style="font-size:11px;color:var(--text-tertiary);">Net Income</span>
-          <span style="font-size:12px;font-weight:700;color:#00A17D;font-family:monospace;">$${(f.totalNetIncomeUsd || 0).toLocaleString()}</span>
+          <span style="font-size:12px;font-weight:700;color:#00A17D;font-family:monospace;">${formatMoney(f.totalNetIncomeUsd || 0)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;">
           <span style="font-size:11px;color:var(--text-tertiary);">LIB Status</span>
@@ -734,8 +731,8 @@ function buildComparativeRegionPopupHTML(region: ComparativeRegionDatum, metric:
     },
     {
       label: "Avg Income",
-      baseline: `$${Math.round(region.baselineIncome).toLocaleString()}`,
-      midline: `$${Math.round(region.midlineIncome).toLocaleString()}`,
+      baseline: formatMoney(region.baselineIncome, "baseline"),
+      midline: formatMoney(region.midlineIncome, "midline"),
       change: `${sign(region.deltaIncomePct)}${region.deltaIncomePct.toFixed(1)}%`,
       changeValue: region.deltaIncomePct,
     },
@@ -1041,10 +1038,10 @@ export default function DrillDownMapInner({
   const { theme } = useTheme();
   const { mapMetric, viewMode } = useDashboardLayout();
   const { getRound, activeRound } = useData();
-  // The benchmark the legend quotes follows the active round (2024: $4,934; 2026 midline: provisional $5,997).
+  // The benchmark the legend quotes follows the active round, in the display currency (rupees straight from the study's INR figure).
   const roundDef = getRoundDef(activeRound);
-  const libLabel = `$${Math.round(roundDef?.libUsd ?? 4933.5).toLocaleString()}${roundDef?.libProvisional ? " provisional" : ""}`;
-  const libPcLabel = `$${Math.round(roundDef?.libPerCapitaUsd ?? 830).toLocaleString()}`;
+  const libLabel = `${formatLibBenchmark(activeRound)}`;
+  const libPcLabel = formatLibPerCapita(activeRound);
   const { farmerYieldMap } = useCropStats();
   const isComparative = viewMode === "comparative";
   const [mapStyle, setMapStyle] = useState<"admin" | "satellite">("admin");
@@ -1057,11 +1054,11 @@ export default function DrillDownMapInner({
 
   const metricConfig = useMemo<MetricConfig>(() => {
     const base = METRIC_CONFIGS[mapMetric];
-    const fill = (t: string) => t.split("{LIB_PC}").join(libPcLabel).split("{LIB}").join(libLabel);
+    const fill = (t: string) => t.split("{LIB_PC}").join(libPcLabel).split("{LIB}").join(libLabel).split("{CUR}").join(moneyCode());
     return {
       ...base,
       legendFooterFull: fill(base.legendFooterFull),
-      context: { ...base.context, benchmarkValue: fill(base.context.benchmarkValue) },
+      context: { ...base.context, benchmarkValue: fill(base.context.benchmarkValue), unit: fill(base.context.unit) },
     };
   }, [mapMetric, libLabel, libPcLabel]);
 
@@ -1325,7 +1322,7 @@ export default function DrillDownMapInner({
         baselineIncome: bIncome,
         midlineIncome: mIncome,
         deltaIncome: mIncome - bIncome,
-        deltaIncomePct: bIncome > 0 ? ((mIncome - bIncome) / bIncome) * 100 : 0,
+        deltaIncomePct: bIncome > 0 ? moneyPctChange(bIncome, mIncome) : 0,
         baselineProductivity: bProd,
         midlineProductivity: mProd,
         deltaProductivity: mProd - bProd,

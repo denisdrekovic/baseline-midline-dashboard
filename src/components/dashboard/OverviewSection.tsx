@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Users, Zap, TrendingUp, AlertTriangle, Lightbulb } from "lucide-react";
 import { isAboveLIB, median } from "@/lib/utils/statistics";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatMoney } from "@/lib/utils/formatters";
 import type { Farmer } from "@/lib/data/types";
 
 /* — Mini analytics section components — */
@@ -41,7 +41,7 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
 
     // Off-farm dependency
     const offFarmDeps = data.map((f) => f.offFarmDependency).filter((v): v is number => v != null && isFinite(v));
-    const avgOffFarmDep = offFarmDeps.length ? offFarmDeps.reduce((a, b) => a + b, 0) / offFarmDeps.length : 0;
+    const medianOffFarmDep = offFarmDeps.length ? [...offFarmDeps].sort((a, b) => a - b)[Math.floor(offFarmDeps.length / 2)] : 0;
 
     // Daily per capita
     const dailyIncomes = data.map((f) => f.netIncomeDailyIndividual).filter((v): v is number => v != null && isFinite(v));
@@ -53,33 +53,34 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
     if (libPct < 50) {
       findings.push({
         icon: "warning",
-        text: `Only ${libPct.toFixed(0)}% of farmers meet the Living Income Benchmark — ${formatNumber(data.length - aboveLIB.length)} households need targeted support to bridge the gap.`,
+        text: `${libPct.toFixed(0)}% of households are at or above the living income benchmark for their size; ${formatNumber(data.length - aboveLIB.length)} are below it.`,
       });
     } else {
       findings.push({
         icon: "positive",
-        text: `${libPct.toFixed(0)}% of farmers meet the Living Income Benchmark — a strong baseline, but ${formatNumber(data.length - aboveLIB.length)} households still fall short.`,
+        text: `${libPct.toFixed(0)}% of households are at or above the living income benchmark for their size; ${formatNumber(data.length - aboveLIB.length)} are below it.`,
       });
     }
 
     if (genderGap > 10) {
       findings.push({
         icon: "warning",
-        text: `${genderGap.toFixed(0)} percentage point gender gap in LIB attainment (Male: ${maleLIBPct.toFixed(0)}%, Female: ${femaleLIBPct.toFixed(0)}%) — women-focused interventions needed.`,
+        text: `${genderGap.toFixed(0)} percentage point gap between male- and female-headed households above the benchmark (men ${maleLIBPct.toFixed(0)}%, women ${femaleLIBPct.toFixed(0)}%).`,
       });
     }
 
     if (avgDailyPC > 0 && avgDailyPC < 2.15) {
       findings.push({
         icon: "warning",
-        text: `Average daily per-capita income is $${avgDailyPC.toFixed(2)} — below the $2.15 extreme poverty threshold.`,
+        text: `Average daily per-capita income is ${formatMoney(avgDailyPC, undefined, 2)} — below the ${formatMoney(2.15, undefined, 2)} extreme poverty threshold.`,
       });
     }
 
-    if (avgOffFarmDep > 40) {
+    const offFarmSharePct = medianOffFarmDep * 100;
+    if (offFarmSharePct > 40) {
       findings.push({
         icon: "insight",
-        text: `${avgOffFarmDep.toFixed(0)}% of income comes from off-farm sources, indicating high dependency on non-agricultural livelihoods.`,
+        text: `The median household draws ${offFarmSharePct.toFixed(0)}% of its income from off-farm sources.`,
       });
     }
 
@@ -90,10 +91,10 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
         text: `The cohort is ${femalePct.toFixed(0)}% female (${formatNumber(female.length)} women, ${formatNumber(male.length)} men) with a median household income of ${formatUSD(medianIncome)}.`,
       });
     }
-    if (findings.length < 3 && avgOffFarmDep > 0) {
+    if (findings.length < 3 && offFarmSharePct > 0) {
       findings.push({
-        icon: avgOffFarmDep > 25 ? "warning" : "positive",
-        text: `Off-farm sources contribute ${avgOffFarmDep.toFixed(0)}% of total income on average across ${formatNumber(data.length)} households.`,
+        icon: offFarmSharePct > 25 ? "warning" : "positive",
+        text: `The median household draws ${(medianOffFarmDep * 100).toFixed(0)}% of its income from off-farm sources (${formatNumber(data.length)} households).`,
       });
     }
     if (findings.length < 3) {

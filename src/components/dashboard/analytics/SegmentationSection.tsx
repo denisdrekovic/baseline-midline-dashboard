@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { FlaskConical } from "lucide-react";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { PROJECT_COLORS, PROJECT_SHORT } from "@/lib/data/constants";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import type { Farmer } from "@/lib/data/types";
@@ -104,7 +104,7 @@ export default function ProjectGroupSection({ data }: Props) {
       "Project Group": g.group,
       Farmers: g.count,
       "% of Total": `${g.pctOfTotal.toFixed(1)}%`,
-      "Avg Income (USD)": Math.round(g.avgIncome),
+      [`Avg Income (${moneyCode()})`]: Math.round(toDisplayMoney(g.avgIncome)),
       "Above LIB %": +g.aboveLIBPct.toFixed(1),
       "GAP Adoption %": +g.adoptionPct.toFixed(1),
       "Financial Svc %": +g.financialPct.toFixed(1),

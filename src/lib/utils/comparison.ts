@@ -7,6 +7,7 @@
 
 import type { Farmer, ProjectGroup } from "@/lib/data/types";
 import { isAboveLIB, isFpcMember, hasTraining, hasGapAdoption, median } from "./statistics";
+import { moneyDiff, moneyPctChange } from "./formatters";
 
 /* ═══════════════════════════════════
    Types
@@ -15,9 +16,13 @@ import { isAboveLIB, isFpcMember, hasTraining, hasGapAdoption, median } from "./
 export interface ComparisonKPI {
   metric: string;
   label: string;
+  /** Currency metrics: USD, format with formatMoney(v, "baseline") */
   baselineValue: number;
+  /** Currency metrics: USD, format with formatMoney(v, "midline") */
   midlineValue: number;
+  /** Currency metrics: already in the display currency, each round converted at its own rate; format with formatDisplayMoney */
   absoluteChange: number;
+  /** Currency metrics: measured in the display currency */
   percentChange: number;
   direction: "up" | "down" | "flat";
   format: "percent" | "currency" | "number" | "index";
@@ -33,13 +38,15 @@ export interface DIDResult {
   metric: string;
   label: string;
   treatmentGroup: ProjectGroup;
+  /** Currency metrics: USD */
   treatmentBaseline: number;
   treatmentMidline: number;
+  /** Currency metrics: in the display currency (see ComparisonKPI.absoluteChange) */
   treatmentChange: number;
   controlBaseline: number;
   controlMidline: number;
   controlChange: number;
-  /** Net treatment effect = treatmentChange - controlChange */
+  /** Unadjusted difference in differences = treatmentChange - controlChange */
   treatmentEffect: number;
   /** Statistical significance (placeholder for when we add t-tests) */
   pValue: number | null;
@@ -97,6 +104,16 @@ function direction(diff: number, threshold = 0.5): "up" | "down" | "flat" {
   return "flat";
 }
 
+/** Midline minus baseline; money is differenced in the display currency after converting each round at its own rate. */
+function metricChange(format: ComparisonKPI["format"], bVal: number, mVal: number): number {
+  return format === "currency" ? moneyDiff(bVal, mVal) : mVal - bVal;
+}
+
+function metricPctChange(format: ComparisonKPI["format"], bVal: number, mVal: number): number {
+  if (format === "currency") return moneyPctChange(bVal, mVal);
+  return bVal !== 0 ? ((mVal - bVal) / Math.abs(bVal)) * 100 : 0;
+}
+
 /* ═══════════════════════════════════
    Metric Extractors
    ═══════════════════════════════════ */
@@ -149,40 +166,18 @@ const METRICS: MetricDef[] = [
     format: "percent",
     higherIsBetter: true,
   },
-  {
-    id: "gapAdoptionPct",
-    label: "Any GAP Practice",
-    extract: (f) =>
-      pct(f.filter((x) => hasGapAdoption(x.practiceAdoption)).length, f.length),
-    format: "percent",
-    higherIsBetter: true,
-  },
+  // GAP adoption and training are not in this list: the 2026 practice list (17 Tanager practices) replaced the
+  // 31 generic 2024 practices and the training question lost its provider, so neither is comparable across rounds.
   {
     id: "fpcMembershipPct",
-    label: "FPC Membership",
+    label: "FPC Membership (membership, not use)",
     extract: (f) =>
       pct(f.filter((x) => isFpcMember(x.fpcMember)).length, f.length),
     format: "percent",
     higherIsBetter: true,
   },
-  {
-    id: "trainingPct",
-    label: "Training Participation",
-    extract: (f) =>
-      pct(f.filter((x) => hasTraining(x.trainingParticipation)).length, f.length),
-    format: "percent",
-    higherIsBetter: true,
-  },
-  {
-    id: "avgWEI",
-    label: "Women Empowerment Index (2026 asked different questions)",
-    extract: (f) => {
-      const scores = f.map((x) => x.womenEmpowerment).filter((v): v is number => v != null && isFinite(v));
-      return avg(scores);
-    },
-    format: "index",
-    higherIsBetter: true,
-  },
+  // The women's empowerment score is not here: N8, N9 and N14 were reworded in 2026, so the two rounds are
+  // separate series (shown side by side on the Women tab) and no change is computed.
   {
     id: "avgResources",
     label: "Resources Index",
@@ -192,14 +187,14 @@ const METRICS: MetricDef[] = [
   },
   {
     id: "avgProductivity",
-    label: "Productivity Index",
+    label: "Mint Yield Index (2024 litres/acre, 2026 kg/acre; read the gap, not the level)",
     extract: (f) => avg(f.map((x) => x.productivityIndex).filter((v) => isFinite(v))),
     format: "index",
     higherIsBetter: true,
   },
   {
     id: "offFarmDep",
-    label: "Off-Farm Dependency (median share)",
+    label: "Off-Farm Share of Income (median; 2026 adds PDS rations and business income)",
     extract: (f) => {
       const vals = f.map((x) => x.offFarmDependency).filter((v): v is number => v != null && isFinite(v));
       return vals.length ? median(vals) * 100 : 0;
@@ -228,8 +223,8 @@ export function computeGroupKPIs(
   return defs.map((m) => {
     const bVal = baselineFarmers.length ? m.extract(baselineFarmers) : 0;
     const mVal = midlineFarmers.length ? m.extract(midlineFarmers) : 0;
-    const diff = mVal - bVal;
-    const pctChg = bVal !== 0 ? (diff / Math.abs(bVal)) * 100 : 0;
+    const diff = metricChange(m.format, bVal, mVal);
+    const pctChg = metricPctChange(m.format, bVal, mVal);
 
     return {
       metric: m.id,
@@ -269,7 +264,7 @@ export function computeAllGroupComparisons(
  * Difference-in-Differences (DID) for a treatment group vs control.
  *
  * treatmentEffect = (T_midline - T_baseline) - (C_midline - C_baseline)
- * This isolates the program's causal effect from secular trends.
+ * Unadjusted: it nets out the control group's change in means but not composition or selection.
  */
 export function computeDID(
   baselineFarmers: Farmer[],
@@ -292,8 +287,8 @@ export function computeDID(
   const cBaseVal = def.extract(cBase);
   const cMidVal = cMid.length ? def.extract(cMid) : cBaseVal;
 
-  const tChange = tMidVal - tBaseVal;
-  const cChange = cMidVal - cBaseVal;
+  const tChange = tMid.length ? metricChange(def.format, tBaseVal, tMidVal) : 0;
+  const cChange = cMid.length ? metricChange(def.format, cBaseVal, cMidVal) : 0;
   const effect = tChange - cChange;
 
   return {
@@ -321,7 +316,7 @@ export function computeAllDID(
   metricIds?: string[]
 ): DIDResult[] {
   const groups: ProjectGroup[] = ["T-1", "T-2"];
-  const ids = metricIds || ["libPct", "medianIncome", "avgIncome", "gapAdoptionPct", "fpcMembershipPct", "avgWEI"];
+  const ids = metricIds || ["libPct", "medianIncome", "avgIncome", "fpcMembershipPct"];
   const results: DIDResult[] = [];
 
   for (const g of groups) {
@@ -396,9 +391,9 @@ export function computeDrivers(
   midlineFarmers: Farmer[]
 ): DriverAnalysis {
   const factors: { name: string; extract: (f: Farmer) => number | null }[] = [
-    { name: "GAP Adoption", extract: (f) => f.practiceAdoption === "Yes" || f.practiceAdoption === "yes" ? 1 : 0 },
-    { name: "FPC Membership", extract: (f) => f.fpcMember === "Yes" || f.fpcMember === "yes" ? 1 : 0 },
-    { name: "Training", extract: (f) => f.trainingParticipation === "Yes" || f.trainingParticipation === "yes" ? 1 : 0 },
+    { name: "GAP Adoption", extract: (f) => (hasGapAdoption(f.practiceAdoption) ? 1 : 0) },
+    { name: "FPC Membership", extract: (f) => (isFpcMember(f.fpcMember) ? 1 : 0) },
+    { name: "Training", extract: (f) => (hasTraining(f.trainingParticipation) ? 1 : 0) },
     { name: "Resources Index", extract: (f) => f.resourcesIndex },
     { name: "Productivity Index", extract: (f) => f.productivityIndex },
     { name: "Women Empowerment", extract: (f) => f.womenEmpowerment },

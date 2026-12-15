@@ -1,9 +1,9 @@
 "use client";
 
-import { ReactNode, useEffect, useRef } from "react";
+import { Fragment, ReactNode, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "@/providers/ThemeProvider";
-import { SettingsProvider } from "@/providers/SettingsProvider";
+import { SettingsProvider, useSettings } from "@/providers/SettingsProvider";
 import { DataProvider } from "@/providers/DataProvider";
 import { GeoProvider } from "@/providers/GeoProvider";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
@@ -38,6 +38,7 @@ function AuthGate({ children }: { children: ReactNode }) {
 function LayoutShell({ children }: { children: ReactNode }) {
   const { sidebarCollapsed, toggleSidebar, viewMode } = useDashboardLayout();
   const { resetGeo } = useGeo();
+  const { currency } = useSettings();
   const prevViewMode = useRef(viewMode);
 
   // Reset all geo/demographic filters when switching rounds
@@ -71,7 +72,8 @@ function LayoutShell({ children }: { children: ReactNode }) {
         >
           <div className="mx-auto px-4 md:px-6">
             <Header />
-            {children}
+            {/* Remount the page when the display currency changes so every memoised money value is recomputed */}
+            <Fragment key={currency}>{children}</Fragment>
           </div>
         </main>
       </div>

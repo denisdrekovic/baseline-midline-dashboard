@@ -37,8 +37,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Survey rounds
 
-- `src/data/rounds/baseline/`: the 2024 baseline panel, converted by `scripts/csv-to-baseline.ts`.
-- `src/data/rounds/midline/`: the 2026 midline from Heurista (study `s_tLDtrv_QNJwG`), converted by `scripts/heurista-to-midline.ts`. Source, field mapping and limits are in `docs/MIDLINE-DATA-2026.md`.
+- `src/data/rounds/baseline/`: the 2024 baseline cross-section (2,579 households), converted by `scripts/csv-to-baseline.ts`.
+- `src/data/rounds/midline/`: the 2026 midline, built by `scripts/build-midline.ts` from the analyst's final household file of 2 December 2026 (incomes, benchmark flags, panel, scores), with coordinates and raw answers from the Heurista export (study `s_tLDtrv_QNJwG`). Source, field mapping and limits are in `docs/MIDLINE-DATA-2026.md`.
 
 ## Logins
 

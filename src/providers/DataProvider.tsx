@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useMemo, useCallback, R
 import { Farmer, Aggregates } from "@/lib/data/types";
 import { loadFarmers, loadAggregates } from "@/lib/data/loader";
 import { ROUNDS, type RoundDef } from "@/lib/data/round-config";
+import { setActiveMoneyRound } from "@/lib/utils/formatters";
 
 /* ── Per-round data bucket ── */
 export interface RoundData {
@@ -53,6 +54,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [loadedRounds, setLoadedRounds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Money formatters convert at the active round's rate; set during render so
+  // children of this provider see the new round in the same pass.
+  setActiveMoneyRound(activeRound);
 
   /* Load all available rounds on mount */
   useEffect(() => {

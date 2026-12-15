@@ -2,9 +2,9 @@
 
 import { useMemo } from "react";
 import { Heart } from "lucide-react";
-import { formatUSD } from "@/lib/utils/formatters";
-import { GENDER_COLORS, womenQuestionLabels } from "@/lib/data/constants";
-import { useData } from "@/providers/DataProvider";
+import { formatUSD, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
+import { GENDER_COLORS, WOMEN_EMPOWERMENT_QUESTIONS, WOMEN_EMPOWERMENT_QUESTIONS_SHORT } from "@/lib/data/constants";
+import { isWomenItemPositive, parseWomenHours } from "@/lib/utils/statistics";
 import type { Farmer } from "@/lib/data/types";
 import {
   Section,
@@ -86,8 +86,6 @@ function InfluenceStackedBars({
 }
 
 export default function WomenEmpowermentSection({ data }: Props) {
-  const { activeRound } = useData();
-  const questionLabels = womenQuestionLabels(activeRound);
   const women = useMemo(() => {
     if (!data.length) return null;
     const empValues = data
@@ -128,56 +126,23 @@ export default function WomenEmpowermentSection({ data }: Props) {
       .filter((v) => typeof v === "number" && v > 0);
     const avgWomenIncome = womenIncomeVals.length ? safeMean(womenIncomeVals) : 0;
 
-    // Q1-Q8 empowerment questions breakdown
-    // Data uses ordinal scales — classify "positive" per question type:
-    //   Q1-Q5, Q7 (influence): "3. Has equal influence..." or "4. Has strong influence..." = positive
-    //   Q6 (involvement): "1. Highly involved", "2. Moderately...", "3. Somewhat..." = positive
-    //   Q8 (freedom): "4. Significant freedom" or "5. Complete freedom" = positive
-    const isPositive = (value: string | null | undefined, qIndex: number): boolean => {
-      if (!value || typeof value !== "string") return false;
-      const prefix = value.charAt(0);
-      if (qIndex === 5) {
-        // Q6: involvement scale — positive = 1,2,3 (at least somewhat involved)
-        return prefix === "1" || prefix === "2" || prefix === "3";
-      }
-      if (qIndex === 7) {
-        // Q8: freedom scale — positive = 4,5 (significant or complete freedom)
-        return prefix === "4" || prefix === "5";
-      }
-      // Q1-Q5, Q7: influence scale — positive = 3,4 (equal or strong influence)
-      return prefix === "3" || prefix === "4";
-    };
-
+    // The eight items N7 to N14, % positive among the women who answered each item
     const qKeys = ["womenQ1", "womenQ2", "womenQ3", "womenQ4", "womenQ5", "womenQ6", "womenQ7", "womenQ8"] as const;
-    const SHORT_Q_LABELS: Record<string, string> = {
-      "Agricultural production": "Agri. Prod.",
-      "Livestock management": "Livestock",
-      "Non-farm activities": "Non-Farm",
-      "Income usage": "Income Use",
-      "Credit & savings": "Credit/Savings",
-      "Community groups": "Community",
-      "Freedom of movement": "Movement",
-      "Time allocation": "Time Alloc.",
-    };
-    const questionData = questionLabels.map((label, i) => {
+    const questionData = WOMEN_EMPOWERMENT_QUESTIONS.map((label, i) => {
       const key = qKeys[i];
-      const yesCount = data.filter((f) => isPositive(f[key], i)).length;
+      const answered = data.filter((f) => f[key] && f[key] !== "No Answer");
+      const yesCount = answered.filter((f) => isWomenItemPositive(i + 1, f[key])).length;
       return {
-        name: SHORT_Q_LABELS[label] ?? label,
+        name: WOMEN_EMPOWERMENT_QUESTIONS_SHORT[i],
         fullName: label,
-        pct: data.length ? +((yesCount / data.length) * 100).toFixed(1) : 0,
+        pct: answered.length ? +((yesCount / answered.length) * 100).toFixed(1) : 0,
       };
     });
 
     // Time allocation
-    const parseHours = (val: string | number | null): number => {
-      if (val == null) return 0;
-      const n = typeof val === "number" ? val : parseFloat(val);
-      return isFinite(n) ? n : 0;
-    };
-    const avgHoursHousehold = safeMean(data.map((f) => parseHours(f.womenHoursHousehold)));
-    const avgHoursLivestock = safeMean(data.map((f) => parseHours(f.womenHoursLivestock)));
-    const avgHoursIncome = safeMean(data.map((f) => parseHours(f.womenHoursIncomeGenerating)));
+    const avgHoursHousehold = safeMean(data.map((f) => parseWomenHours(f.womenHoursHousehold)));
+    const avgHoursLivestock = safeMean(data.map((f) => parseWomenHours(f.womenHoursLivestock)));
+    const avgHoursIncome = safeMean(data.map((f) => parseWomenHours(f.womenHoursIncomeGenerating)));
 
     // Gender comparison for key metrics
     const femaleContributor = genderPct(data, "Female", (f) => f.womenIncomeContributor === "Yes");
@@ -186,14 +151,10 @@ export default function WomenEmpowermentSection({ data }: Props) {
     const maleInterested = genderPct(data, "Male", (f) => f.womenInterestedStartBusiness === "Yes");
 
     // ── Decision Influence — FULL distribution per domain (Q1-Q5, Q7) ──
-    const influenceQs = [
-      { label: "Agri. Production", key: "womenQ1" as const },
-      { label: "Livestock Mgmt", key: "womenQ2" as const },
-      { label: "Non-Farm", key: "womenQ3" as const },
-      { label: "Income Usage", key: "womenQ4" as const },
-      { label: "Credit & Savings", key: "womenQ5" as const },
-      { label: "Movement", key: "womenQ7" as const },
-    ];
+    const influenceQs = ([1, 2, 3, 4, 5, 7] as const).map((n) => ({
+      label: WOMEN_EMPOWERMENT_QUESTIONS_SHORT[n - 1],
+      key: `womenQ${n}` as const,
+    }));
     const influenceDistribution = influenceQs.map(({ label, key }) => {
       const answered = data.filter((f) => f[key] && f[key] !== "No Answer");
       const total = answered.length || 1;
@@ -256,7 +217,7 @@ export default function WomenEmpowermentSection({ data }: Props) {
       maleInterested,
       knowledgeData,
     };
-  }, [data, questionLabels]);
+  }, [data]);
 
   const tableData: TableRow[] = useMemo(() => {
     if (!women) return [];
@@ -265,7 +226,7 @@ export default function WomenEmpowermentSection({ data }: Props) {
       { Metric: "Income Contributors %", Value: +women.contributorPct.toFixed(1) },
       { Metric: "Business Interest %", Value: +women.interestedPct.toFixed(1) },
       { Metric: "Confident to Start Business %", Value: +women.confidentPct.toFixed(1) },
-      { Metric: "Avg Women's Income (USD)", Value: +women.avgWomenIncome.toFixed(2) },
+      { Metric: `Avg Women's Income (${moneyCode()})`, Value: +toDisplayMoney(women.avgWomenIncome).toFixed(2) },
       { Metric: "Avg Hours Household", Value: +women.avgHoursHousehold.toFixed(1) },
       { Metric: "Avg Hours Livestock", Value: +women.avgHoursLivestock.toFixed(1) },
       { Metric: "Avg Hours Income Gen.", Value: +women.avgHoursIncome.toFixed(1) },

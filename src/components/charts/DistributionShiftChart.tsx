@@ -21,6 +21,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import { CHART_THEME } from "@/lib/data/constants";
+import { formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 
 export interface DistributionSeries {
   key: string;
@@ -193,8 +194,7 @@ export default function DistributionShiftChart({
   }, [series, resolution, bandwidth]);
 
   const defaultXFmt = (v: number) => {
-    if (Math.abs(v) >= 10_000) return `$${(v / 1000).toFixed(0)}k`;
-    if (Math.abs(v) >= 1_000) return `$${(v / 1000).toFixed(1)}k`;
+    if (Math.abs(v) >= 1_000) return formatDisplayMoneyCompact(v);
     return v.toFixed(0);
   };
 

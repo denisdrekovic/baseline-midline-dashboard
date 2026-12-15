@@ -8,10 +8,9 @@ import {
   BarChart3,
   Shield,
   Lightbulb,
-  Target,
 } from "lucide-react";
-import type { Prediction } from "@/lib/utils/predictions";
-import { formatUSD } from "@/lib/utils/formatters";
+import type { Prediction, PredictionValueFormat } from "@/lib/utils/predictions";
+import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
 
 export const CATEGORY_CONFIG = {
   income: {
@@ -27,32 +26,20 @@ export const CATEGORY_CONFIG = {
   risk: {
     icon: Shield,
     color: "var(--color-negative)",
-    label: "Risk",
+    label: "Income bands",
   },
   opportunity: {
     icon: Lightbulb,
     color: "var(--color-brand-gold)",
-    label: "Opportunity",
+    label: "Group comparison",
   },
 };
 
-const IMPACT_BADGE = {
-  high: {
-    bg: "rgba(239, 68, 68, 0.15)",
-    text: "var(--color-negative)",
-    label: "High Impact",
-  },
-  medium: {
-    bg: "rgba(245, 158, 11, 0.15)",
-    text: "var(--color-brand-gold)",
-    label: "Medium Impact",
-  },
-  low: {
-    bg: "rgba(34, 197, 94, 0.15)",
-    text: "var(--color-accent)",
-    label: "Low Impact",
-  },
-};
+function formatValue(value: number, format: PredictionValueFormat | undefined): string {
+  if (format === "number") return formatNumber(value, 1);
+  if (format === "percent") return formatPercent(value);
+  return formatUSD(value);
+}
 
 export default function PredictionCard({
   prediction,
@@ -62,8 +49,8 @@ export default function PredictionCard({
   index: number;
 }) {
   const config = CATEGORY_CONFIG[prediction.category];
-  const impact = IMPACT_BADGE[prediction.impact];
   const Icon = config.icon;
+  const [leftLabel, rightLabel] = prediction.valueLabels ?? ["Current", "Comparison"];
 
   return (
     <motion.div
@@ -72,78 +59,54 @@ export default function PredictionCard({
       transition={{ delay: index * 0.08, duration: 0.4 }}
     >
       <div className="brand-card brand-card-hover h-full p-5 flex flex-col">
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: `${config.color}20` }}
-            >
-              <Icon size={16} style={{ color: config.color }} />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold">{prediction.title}</h4>
-              <span className="text-[10px] text-[var(--text-tertiary)]">
-                {config.label}
-              </span>
-            </div>
-          </div>
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-            style={{ background: impact.bg, color: impact.text }}
+        <div className="flex items-center gap-2 mb-3">
+          <div
+            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: `${config.color}20` }}
           >
-            {impact.label}
-          </span>
+            <Icon size={16} style={{ color: config.color }} />
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold">{prediction.title}</h4>
+            <span className="text-[10px] text-[var(--text-tertiary)]">
+              {config.label}
+            </span>
+          </div>
         </div>
 
         <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-4 flex-1">
           {prediction.description}
         </p>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-16 h-1.5 rounded-full bg-[var(--card-border)] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-1000"
-                style={{
-                  width: `${prediction.confidence}%`,
-                  background: config.color,
-                }}
-              />
-            </div>
-            <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-              {prediction.confidence}%
+        {prediction.change != null && isFinite(prediction.change) && (
+          <div className="flex items-center gap-1 justify-end">
+            {prediction.change > 0 ? (
+              <TrendingUp size={12} style={{ color: "var(--color-accent)" }} />
+            ) : (
+              <TrendingDown size={12} style={{ color: "var(--color-negative)" }} />
+            )}
+            <span
+              className="text-xs font-mono font-semibold"
+              style={{
+                color:
+                  prediction.change > 0
+                    ? "var(--color-accent)"
+                    : "var(--color-negative)",
+              }}
+            >
+              {prediction.change > 0 ? "+" : ""}
+              {prediction.change.toFixed(1)}%
             </span>
           </div>
-          {prediction.change != null && isFinite(prediction.change) && (
-            <div className="flex items-center gap-1 ml-auto">
-              {prediction.change > 0 ? (
-                <TrendingUp size={12} style={{ color: "var(--color-accent)" }} />
-              ) : (
-                <TrendingDown size={12} style={{ color: "var(--color-negative)" }} />
-              )}
-              <span
-                className="text-xs font-mono font-semibold"
-                style={{
-                  color:
-                    prediction.change > 0
-                      ? "var(--color-accent)"
-                      : "var(--color-negative)",
-                }}
-              >
-                {prediction.change > 0 ? "+" : ""}
-                {prediction.change.toFixed(1)}%
-              </span>
-            </div>
-          )}
-        </div>
+        )}
 
         {prediction.currentValue != null &&
           prediction.predictedValue != null && (
             <div className="mt-3 pt-3 border-t border-[var(--card-border)] flex items-center justify-between text-xs">
               <div>
-                <span className="text-[var(--text-tertiary)]">Current</span>
+                <span className="text-[var(--text-tertiary)]">{leftLabel}</span>
                 <span className="font-mono font-semibold ml-2">
-                  {formatUSD(prediction.currentValue)}
+                  {formatValue(prediction.currentValue, prediction.valueFormat)}
                 </span>
               </div>
               <ChevronRight
@@ -151,12 +114,12 @@ export default function PredictionCard({
                 className="text-[var(--text-tertiary)]"
               />
               <div>
-                <span className="text-[var(--text-tertiary)]">Projected</span>
+                <span className="text-[var(--text-tertiary)]">{rightLabel}</span>
                 <span
                   className="font-mono font-semibold ml-2"
                   style={{ color: config.color }}
                 >
-                  {formatUSD(prediction.predictedValue)}
+                  {formatValue(prediction.predictedValue, prediction.valueFormat)}
                 </span>
               </div>
             </div>

@@ -91,29 +91,52 @@ export interface Farmer {
 export interface MidlineExtras {
   /** Interviewed at the 2024 baseline; the record keeps its baseline id */
   panel: boolean;
-  /** Analysis-plan arm: T-1, T-2, Control-T1type, Control-T2type */
+  /** Analysis-plan arm: T-1, T-2, Control-T1, Control-T2 */
   arm: string | null;
   controlType: string | null;
+  /** Tanager registry cohort for T-2 (1 = enrolled 2024, 2 and 3 = later) */
+  t2Cohort: number | null;
+  phase1: number | null;
   cluster: string | null;
+  /** False for a final-file household with no Heurista record (no coordinates, no raw answers) */
+  hasRawAnswers: boolean;
   inAnalysisSample: boolean;
   qualityStatus: string | null;
   incomeIncomplete: boolean;
+  negativeIncome: boolean;
+  /** Would have been dropped under the 2024 baseline's cleaning rules (the headline keeps it) */
+  excludedUnderBaselineRules: boolean;
   programmeHistory: string | null;
   householdHead: string | null;
   bighaPerAcre: number | null;
+  /** LIB study 2026 benchmark for this household's size (INR 433,504 / 6 x members) */
+  libHouseholdInr: number | null;
   libHouseholdUsd: number | null;
+  libGapInr: number | null;
   libGapUsd: number | null;
+  libGapPct: number | null;
+  /** Sensitivity readings of the same income against other benchmarks (1 = at or above) */
+  aboveLibFlat: number | null;
   aboveLibConstant2024: number | null;
+  aboveLib2022Adjusted: number | null;
+  aboveLibProvisional2026: number | null;
   aboveLibHousehold6: number | null;
+  incomeCategoryPerPerson: string | null;
   onFarmNetIncomeUsd: number | null;
   wageIncomeUsd: number | null;
   otherIncomeUsd: number | null;
+  netIncomeExStockUsd: number | null;
+  /** The household's own 2024 record, panel households only */
+  baseline2024: {
+    netIncomeUsd: number | null; netIncomeInr: number | null; aboveLib: number | null;
+    changeNetIncomeInr: number | null; changeNetIncomeUsd: number | null; incomeImproved: number | null; incomeChangePct: number | null;
+  } | null;
   incomeShares: Record<"mint" | "potato" | "rice" | "mustard" | "wheat" | "otherCrops" | "livestock" | "offFarm", number | null>;
   mint: {
     acre: number | null; yieldKgAcre: number | null; priceInrKg: number | null; priceImputed: number | null;
     revenueInr: number | null; costInr: number | null; costPerKgInr: number | null; soldToFpc: number | null;
     fpcShare: number | null; fpcPriceInrKg: number | null; otherBuyerPriceInrKg: number | null; lossShare: number | null;
-    yieldBand: string | null;
+    yieldBand: string | null; stockValueInr: number | null;
   };
   crops: {
     riceAcre: number | null; riceYieldQAcre: number | null; potatoAcre: number | null; potatoYieldQAcre: number | null;
@@ -124,15 +147,22 @@ export interface MidlineExtras {
     gapScoreMint: number | null; gapRatePotato: number | null; gapRateRice: number | null; gapRateMustard: number | null;
     trainingSessions: number | null; advisoryVisits: number | null; inputsOnTime: string | null; knewMintPrice: string | null;
     transportAccess: number | null; recordsKept: string | null; recordsVerified: number | null;
+    /** Mars Common Core indicators as the final file computes them (thresholds are the codebook's placeholders) */
+    commonCore: {
+      gapAdoptMint: number | null; gapAdoptPotato: number | null; gapAdoptRice: number | null; gapAdoptMustard: number | null;
+      inputUtilisation: number | null; financialServicesUse: number | null; profitCalculation: number | null;
+      igaParticipation: number | null; igaIncomeShare: number | null;
+    };
   };
   fpc: { member: number | null; attendedMeeting: number | null; satisfied: number | null; rejected: number | null; usedAgService: number | null; satisfaction: string | null };
   finance: {
     accessBank: number | null; useBank: number | null; accessKcc: number | null; useKcc: number | null; accessMfi: number | null; useMfi: number | null;
     accessCoop: number | null; useCoop: number | null; accessInformal: number | null; useInformal: number | null; accessInsurance: number | null;
     useInsurance: number | null; borrowedAgri: number | null; insuranceHeld: string[] | null; safetyNets: string[] | null; safetyNetBaselineDef: number | null;
+    usedAnyService: number | null; facedShock: number | null;
   };
   assets: { score: number | null; owned: string[] | null; ownsLand: number | null; pumpDiesel: number | null; pumpOwned: number | null };
-  water: { mainSource: string | null; boughtWater: string | null; couldNotIrrigate: string | null };
+  water: { mainSource: string | null; boughtWater: string | null; couldNotIrrigate: string | null; shortage: number | null };
   groups: { any: number | null; producer: number | null; women: number | null };
   women: {
     respondentAge: number | null; relationship: string | null; shgMember: string | null; shgYears: number | null; shgViaTanager: string | null;
@@ -195,11 +225,28 @@ export interface Aggregates {
   farmSizes: string[];
   projects: string[];
   villages: string[];
+  /** Four-arm statistics (midline only): T-1, T-2, Control-T1, Control-T2 */
+  arms?: ArmStat[];
   /** Provenance of the round's data (midline only) */
   source?: {
-    system: string; study: string; workspace: string; exportedAt: string;
-    surveyYear: number; usdPerInr: number; provisionalLibUsd: number; households: number; analysisSample: number; panelHouseholds: number;
+    system: string; file: string; study: string; rawAnswersFrom: string;
+    surveyYear: number; usdPerInr: number;
+    benchmark: { name: string; inrForSix: number; usdForSix: number; basis: string };
+    households: number; analysisSample: number; panelHouseholds: number;
+    incomeIncomplete: number; negativeIncome: number;
+    qualityStatus: Record<string, number>;
+    join: { byId: number; byFingerprint: number; ambiguous: number; unmatched: number; heuristaOnly: number };
+    rulesSince: string;
   };
+}
+
+export interface ArmStat {
+  arm: string;
+  count: number;
+  panel: number;
+  meanNetIncomeInr: number;
+  medianNetIncomeInr: number;
+  aboveLibPct: number | null;
 }
 
 export interface FilterState {

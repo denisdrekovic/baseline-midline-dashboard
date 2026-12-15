@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatDisplayMoney, formatPercent, formatNumber } from "@/lib/utils/formatters";
 
 interface ChangeIndicatorProps {
+  /** For format "currency" the value is already in the display currency (use moneyDiff for a baseline→midline change) */
   value: number;
   format?: "percent" | "currency" | "number" | "index";
   higherIsBetter?: boolean;
@@ -41,9 +42,10 @@ export default function ChangeIndicator({
     const abs = Math.abs(v);
     switch (format) {
       case "percent":
-        return formatPercent(abs);
+        // a change in a share is a difference in percentage points
+        return `${abs.toFixed(1)}pp`;
       case "currency":
-        return formatUSD(abs);
+        return formatDisplayMoney(abs);
       case "index":
         return abs.toFixed(2);
       default:
@@ -68,8 +70,8 @@ export default function ChangeIndicator({
           <Minus size={iconSize} />
         )
       )}
-      <span>{isPositive ? "+" : ""}{formatValue(value)}</span>
-      {percentChange != null && (
+      <span>{isPositive ? "+" : isNegative ? "−" : ""}{formatValue(value)}</span>
+      {percentChange != null && format !== "percent" && (
         <span className="opacity-70 ml-0.5">
           ({percentChange > 0 ? "+" : ""}{percentChange.toFixed(1)}%)
         </span>

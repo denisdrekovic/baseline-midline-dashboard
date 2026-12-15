@@ -2,7 +2,7 @@
 
 import type { DIDResult } from "@/lib/utils/comparison";
 import { significanceStars } from "@/lib/utils/comparison";
-import { formatUSD, formatPercent } from "@/lib/utils/formatters";
+import { formatDisplayMoney, formatPercent } from "@/lib/utils/formatters";
 import { PROJECT_COLORS } from "@/lib/data/constants";
 import type { ProjectGroup } from "@/lib/data/types";
 
@@ -10,22 +10,11 @@ interface DIDCardProps {
   result: DIDResult;
 }
 
-function fmtVal(value: number, format: string): string {
-  switch (format) {
-    case "currency":
-      return formatUSD(value);
-    case "percent":
-      return formatPercent(value);
-    default:
-      return value.toFixed(2);
-  }
-}
-
 function fmtChange(value: number, format: string): string {
   const sign = value >= 0 ? "+" : "";
   switch (format) {
     case "currency":
-      return `${sign}${formatUSD(value)}`;
+      return `${sign}${formatDisplayMoney(value)}`;
     case "percent":
       return `${sign}${value.toFixed(1)}pp`;
     default:
@@ -96,7 +85,7 @@ export default function DIDCard({ result }: DIDCardProps) {
         }}
       >
         <span className="text-[10px] font-semibold text-[var(--text-tertiary)]">
-          Net Effect
+          Unadjusted DiD
         </span>
         <div className="flex items-center gap-1.5">
           <span
@@ -112,6 +101,9 @@ export default function DIDCard({ result }: DIDCardProps) {
           )}
         </div>
       </div>
+      <p className="text-[9px] leading-snug text-[var(--text-tertiary)]">
+        Unadjusted difference in differences across two survey samples; the midline report&apos;s matched comparison, not this figure, estimates the programme effect.
+      </p>
     </div>
   );
 }

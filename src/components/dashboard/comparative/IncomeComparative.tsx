@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { Farmer, ProjectGroup } from "@/lib/data/types";
 import { useData } from "@/providers/DataProvider";
 import { useGeo } from "@/providers/GeoProvider";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, formatDisplayMoneyCompact, formatDisplayMoneyRange, formatLibBenchmark, toDisplayMoney, moneyDiff, moneyCode, formatPercent, formatNumber } from "@/lib/utils/formatters";
 import { PROJECT_COLORS, CROP_COLORS, CROP_NAMES } from "@/lib/data/constants";
 import { median, isAboveLIB } from "@/lib/utils/statistics";
 import ChangeIndicator from "@/components/ui/ChangeIndicator";
@@ -101,39 +101,48 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       const mGroup = midlineFarmers.filter((f) => f.project === g);
       const bInc = bGroup.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v));
       const mInc = mGroup.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null && isFinite(v));
-      return { label: g, baseline: med(bInc), midline: med(mInc), color: PROJECT_COLORS[g] };
+      return { label: g, baseline: toDisplayMoney(med(bInc), "baseline"), midline: toDisplayMoney(med(mInc), "midline"), color: PROJECT_COLORS[g] };
     });
   }, [baselineFarmers, midlineFarmers, visibleGroups]);
 
   // Income composition comparison (on-farm vs off-farm vs livestock) — project-filtered
   const compositionData = useMemo(() => {
-    const calc = (farmers: Farmer[], round: string) => {
+    const calc = (farmers: Farmer[], round: string, roundId: "baseline" | "midline") => {
       const cropInc = avg(farmers.map((f) => {
         const crops = (f.mintNetIncome ?? 0) + (f.riceNetIncome ?? 0) + (f.potatoNetIncome ?? 0) + (f.wheatNetIncome ?? 0) + (f.mustardNetIncome ?? 0) + (f.otherCropsNetIncome ?? 0);
         return crops;
       }));
       const offFarm = getIncome(farmers, "offFarmNetIncome");
       const livestock = avg(farmers.map((f) => (f.livestockIncome ?? 0) - (f.livestockExpenses ?? 0)));
-      return { name: round, "Crop Income": +cropInc.toFixed(0), "Off-Farm": +offFarm.toFixed(0), "Livestock": +livestock.toFixed(0) };
+      const disp = (v: number) => +toDisplayMoney(v, roundId).toFixed(0);
+      return { name: round, "Crop Income": disp(cropInc), "Off-Farm": disp(offFarm), "Livestock": disp(livestock) };
     };
-    return [calc(bFiltered, "Baseline"), calc(mFiltered, "Midline")];
+    return [calc(bFiltered, "Baseline", "baseline"), calc(mFiltered, "Midline", "midline")];
   }, [bFiltered, mFiltered]);
 
-  // Poverty progression by group
+  // Poverty progression by group. Tiers are cut in the display currency, each round converted at its own rate
+  // (USD 500 / 1,500; INR 40k / 120k, close to the USD cuts at either round's rate).
+  const tierCuts = moneyCode() === "INR" ? { low: 40_000, high: 120_000 } : { low: 500, high: 1_500 };
+  const tierKeys = {
+    extreme: `Extreme (<${formatDisplayMoneyCompact(tierCuts.low)})`,
+    moderate: `Moderate (${formatDisplayMoneyCompact(tierCuts.low)}-${formatDisplayMoneyCompact(tierCuts.high)})`,
+    above: `Upper tier (>${formatDisplayMoneyCompact(tierCuts.high)})`,
+  };
   const povertyData = useMemo(() => {
     const result: Record<string, string | number>[] = [];
-    for (const round of [{ farmers: baselineFarmers, label: "B" }, { farmers: midlineFarmers, label: "M" }]) {
+    for (const round of [{ farmers: baselineFarmers, label: "B", roundId: "baseline" }, { farmers: midlineFarmers, label: "M", roundId: "midline" }]) {
       for (const g of visibleGroups) {
         const gf = round.farmers.filter((f) => f.project === g);
         const gt = gf.length || 1;
-        const extreme = gf.filter((f) => (f.totalNetIncomeUsd ?? 0) < 500).length;
-        const moderate = gf.filter((f) => { const inc = f.totalNetIncomeUsd ?? 0; return inc >= 500 && inc < 1500; }).length;
-        const above = gf.filter((f) => (f.totalNetIncomeUsd ?? 0) >= 1500).length;
+        const incomes = gf.map((f) => toDisplayMoney(f.totalNetIncomeUsd ?? 0, round.roundId));
+        const extreme = incomes.filter((inc) => inc < tierCuts.low).length;
+        const moderate = incomes.filter((inc) => inc >= tierCuts.low && inc < tierCuts.high).length;
+        const above = incomes.filter((inc) => inc >= tierCuts.high).length;
         result.push({
           name: `${g} (${round.label})`,
-          "Extreme (<$500)": +((extreme / gt) * 100).toFixed(1),
-          "Moderate ($500-1.5K)": +((moderate / gt) * 100).toFixed(1),
-          "Above LIB (>$1.5K)": +((above / gt) * 100).toFixed(1),
+          [tierKeys.extreme]: +((extreme / gt) * 100).toFixed(1),
+          [tierKeys.moderate]: +((moderate / gt) * 100).toFixed(1),
+          [tierKeys.above]: +((above / gt) * 100).toFixed(1),
         });
       }
     }
@@ -148,8 +157,8 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       const mVals = mFiltered.map((f) => f[netKey] as number).filter((v) => v != null && isFinite(v) && v > 0);
       return {
         label: CROP_NAMES[crop] || crop,
-        baseline: avg(bVals),
-        midline: avg(mVals),
+        baseline: toDisplayMoney(avg(bVals), "baseline"),
+        midline: toDisplayMoney(avg(mVals), "midline"),
         color: CROP_COLORS[crop] || "#007BFF",
         bGrowers: bVals.length,
         mGrowers: mVals.length,
@@ -164,34 +173,29 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
     const bLivestock = avg(bFiltered.map((f) => ((f.livestockIncome ?? 0) - (f.livestockExpenses ?? 0))).filter((v) => isFinite(v)));
     const mLivestock = avg(mFiltered.map((f) => ((f.livestockIncome ?? 0) - (f.livestockExpenses ?? 0))).filter((v) => isFinite(v)));
     return [
-      { label: "Off-Farm", baseline: bOffFarm, midline: mOffFarm },
-      { label: "Livestock", baseline: bLivestock, midline: mLivestock },
+      { label: "Off-Farm", baseline: toDisplayMoney(bOffFarm, "baseline"), midline: toDisplayMoney(mOffFarm, "midline") },
+      { label: "Livestock", baseline: toDisplayMoney(bLivestock, "baseline"), midline: toDisplayMoney(mLivestock, "midline") },
     ];
   }, [bFiltered, mFiltered]);
 
-  // Income distribution shift — project-filtered
+  // Income distribution shift — project-filtered. Bins are cut in the display currency, each round converted at its own rate.
   const distData = useMemo(() => {
-    const bins = [
-      { range: "< $0", min: -Infinity, max: 0 },
-      { range: "$0-500", min: 0, max: 500 },
-      { range: "$500-1K", min: 500, max: 1000 },
-      { range: "$1K-2K", min: 1000, max: 2000 },
-      { range: "$2K-3K", min: 2000, max: 3000 },
-      { range: "$3K-5K", min: 3000, max: 5000 },
-      { range: "$5K+", min: 5000, max: Infinity },
-    ];
-    const countBin = (farmers: Farmer[]) => {
+    const edges = moneyCode() === "INR"
+      ? [-Infinity, 0, 40_000, 80_000, 160_000, 240_000, 400_000, Infinity]
+      : [-Infinity, 0, 500, 1000, 2000, 3000, 5000, Infinity];
+    const bins = edges.slice(0, -1).map((min, i) => ({ min, max: edges[i + 1], range: formatDisplayMoneyRange(min, edges[i + 1]) }));
+    const countBin = (farmers: Farmer[], roundId: string) => {
       const total = farmers.length || 1;
       return bins.map((b) => {
         const count = farmers.filter((f) => {
-          const inc = f.totalNetIncomeUsd ?? 0;
+          const inc = toDisplayMoney(f.totalNetIncomeUsd ?? 0, roundId);
           return inc >= b.min && inc < b.max;
         }).length;
         return +((count / total) * 100).toFixed(1);
       });
     };
-    const bCounts = countBin(bFiltered);
-    const mCounts = countBin(mFiltered);
+    const bCounts = countBin(bFiltered, "baseline");
+    const mCounts = countBin(mFiltered, "midline");
     return bins.map((b, i) => ({
       name: b.range,
       Baseline: bCounts[i],
@@ -216,12 +220,12 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
             <div className="text-[10px] font-semibold text-[var(--text-tertiary)] uppercase tracking-wider">{kpi.label}</div>
             <div className="flex items-baseline gap-2">
               <span className="text-base font-bold font-mono text-[var(--text-primary)]">
-                {kpi.format === "currency" ? formatUSD(kpi.midline) : formatPercent(kpi.midline)}
+                {kpi.format === "currency" ? formatMoney(kpi.midline, "midline") : formatPercent(kpi.midline)}
               </span>
-              <ChangeIndicator value={kpi.midline - kpi.baseline} format={kpi.format} higherIsBetter={kpi.higherIsBetter} />
+              <ChangeIndicator value={kpi.format === "currency" ? moneyDiff(kpi.baseline, kpi.midline) : kpi.midline - kpi.baseline} format={kpi.format} higherIsBetter={kpi.higherIsBetter} />
             </div>
             <div className="text-[9px] text-[var(--text-tertiary)] font-mono">
-              was {kpi.format === "currency" ? formatUSD(kpi.baseline) : formatPercent(kpi.baseline)}
+              was {kpi.format === "currency" ? formatMoney(kpi.baseline, "baseline") : formatPercent(kpi.baseline)}
             </div>
           </div>
         ))}
@@ -231,16 +235,16 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       <ChartContainer title="Median Income by Group" subtitle="Baseline → Midline"
         tableData={incomeDumbbell.map((d) => ({
           Group: d.label,
-          Baseline: formatUSD(d.baseline),
-          Midline: formatUSD(d.midline),
-          Change: formatUSD(d.midline - d.baseline),
+          Baseline: formatDisplayMoney(d.baseline),
+          Midline: formatDisplayMoney(d.midline),
+          Change: formatDisplayMoney(d.midline - d.baseline),
         }))}
       >
-        <DumbbellChart rows={incomeDumbbell} formatter={(v) => formatUSD(v)} height={160} />
+        <DumbbellChart rows={incomeDumbbell} formatter={(v) => formatDisplayMoney(v)} height={160} />
         <MethodNote
-          summary="Unadjusted group-level comparison of median total net household income (PPP-adjusted USD). Median reduces sensitivity to outlier incomes."
+          summary="Unadjusted group-level comparison of median total net household income, each round at its own market exchange rate. Median reduces sensitivity to outlier incomes."
           caveats={[
-            "Groups are not randomly assigned — differences may reflect selection effects, not program impact alone. See Overview tab for DiD estimates.",
+            "Groups are not randomly assigned — differences may reflect selection effects, not program impact alone. The midline report's matched estimates, not these differences, attribute change to the programme.",
           ]}
         />
       </ChartContainer>
@@ -249,23 +253,23 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       <ChartContainer title="Poverty Progression by Group" subtitle="% of farmers by income category (stacked)" tableData={povertyData}>
         <BarChartComponent
           data={povertyData}
-          dataKey="Above LIB (>$1.5K)"
+          dataKey={tierKeys.above}
           nameKey="name"
           layout="vertical"
           series={[
-            { key: "Extreme (<$500)", label: "Extreme (<$500)", color: "#910D63", stackId: "a" },
-            { key: "Moderate ($500-1.5K)", label: "Moderate ($500-1.5K)", color: "#FFB703", stackId: "a" },
-            { key: "Above LIB (>$1.5K)", label: "Above LIB (>$1.5K)", color: "#00A17D", stackId: "a" },
+            { key: tierKeys.extreme, label: tierKeys.extreme, color: "#910D63", stackId: "a" },
+            { key: tierKeys.moderate, label: tierKeys.moderate, color: "#FFB703", stackId: "a" },
+            { key: tierKeys.above, label: tierKeys.above, color: "#00A17D", stackId: "a" },
           ]}
           height={povertyData.length * 36 + 40}
           tooltipTitle="Income Category"
           tooltipUnit="%"
         />
         <MethodNote
-          summary="Poverty categories: Extreme (<$500/yr), Moderate ($500–$1,500/yr), Above LIB (>$1,500/yr). These are project-specific thresholds based on total net household income."
+          summary={`Poverty categories: Extreme (<${formatDisplayMoney(tierCuts.low)}/yr), Moderate (${formatDisplayMoney(tierCuts.low)}–${formatDisplayMoney(tierCuts.high)}/yr), Upper tier (>${formatDisplayMoney(tierCuts.high)}/yr). These are project-specific income tiers based on total net household income, each round converted at its own exchange rate.`}
           details={[
             "Categories are computed per group per round. Stacked bars sum to 100% for each group-round combination.",
-            "LIB threshold ($4,933.50/yr) differs from the 'Above LIB' bar label ($1,500) — the bar categories are simplified income tiers, not the formal LIB cutoff.",
+            `The upper tier cut (${formatDisplayMoney(tierCuts.high)}) is not the living income benchmark (${formatLibBenchmark("baseline")}/yr in 2024, ${formatLibBenchmark("midline")}/yr in 2026, for six persons).`,
           ]}
         />
       </ChartContainer>
@@ -287,7 +291,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
         <MethodNote
           summary="Income bins show the percentage of farmers falling in each income bracket. Shift rightward (toward higher brackets) indicates overall income growth."
           caveats={[
-            "Bin boundaries are fixed across rounds — changes reflect actual income movement, not reclassification.",
+            "Bin boundaries are fixed across rounds in the display currency, with each round converted at its own exchange rate — changes reflect actual income movement, not reclassification.",
             "Repeated cross-section: not all the same individuals appear in both rounds.",
           ]}
         />
@@ -306,13 +310,13 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
           ]}
           height={150}
           tooltipTitle="Avg Income"
-          tooltipFormatter={(v) => formatUSD(v)}
+          tooltipFormatter={(v) => formatDisplayMoney(v)}
         />
         <MethodNote
           summary="Income decomposed into three sources: crop income (sum of net income from all cultivated crops), off-farm income, and livestock net income (income − expenses)."
           details={[
             "Crop income aggregates mint, rice, potato, wheat, mustard, and other crops. Off-farm includes wage labour, remittances, and non-agricultural enterprise.",
-            "All values are average per farmer (PPP-adjusted USD, annualised).",
+            "All values are average per farmer (each round at its own market exchange rate, annualised).",
           ]}
         />
       </ChartContainer>
@@ -321,9 +325,9 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       <ChartContainer title="Income by Crop" subtitle="Avg net income per grower — Baseline vs Midline"
         tableData={cropIncomeData.map((d) => ({
           Crop: d.label,
-          Baseline: formatUSD(d.baseline),
-          Midline: formatUSD(d.midline),
-          Change: formatUSD(d.midline - d.baseline),
+          Baseline: formatDisplayMoney(d.baseline),
+          Midline: formatDisplayMoney(d.midline),
+          Change: formatDisplayMoney(d.midline - d.baseline),
           "Baseline Growers": d.bGrowers,
           "Midline Growers": d.mGrowers,
         }))}
@@ -343,7 +347,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
         <MethodNote
           summary="Per-crop net income = gross crop income − crop expenses. Only farmers with non-zero income for each crop are included."
           details={[
-            "All monetary values are PPP-adjusted USD. Income recall relies on farmer self-reporting.",
+            "Money is USD at each round's market rate (0.012 in 2024, 0.01047 in 2026), shown in the display currency at the same rate. Income recall relies on farmer self-reporting.",
           ]}
           caveats={[
             "Pre-post comparison — does not control for weather, market prices, or other confounders between survey rounds.",

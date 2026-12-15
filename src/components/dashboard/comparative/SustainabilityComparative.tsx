@@ -165,15 +165,15 @@ export default function SustainabilityComparative({ data, projectFilter }: Susta
         </div>
         <div className="flex items-baseline gap-2">
           <span className="text-xl font-bold font-mono text-[var(--text-primary)]" style={{ fontFamily: "var(--font-heading)" }}>
-            {formatNumber(netCarbon.midline, 2)} kg
+            {formatNumber(netCarbon.midline, 2)} t
           </span>
           <ChangeIndicator value={netCarbon.midline - netCarbon.baseline} format="number" higherIsBetter={false} />
         </div>
-        <div className="text-[9px] text-[var(--text-tertiary)] font-mono">was {formatNumber(netCarbon.baseline, 2)} kg</div>
+        <div className="text-[9px] text-[var(--text-tertiary)] font-mono">was {formatNumber(netCarbon.baseline, 2)} t</div>
       </div>
 
       {/* ── 2. Net Carbon by Group — "How do treatment groups compare?" ── */}
-      <ChartContainer title="Net Carbon by Group" subtitle="Emissions minus offsets \u2014 lower is better"
+      <ChartContainer title="Net Carbon by Group" subtitle="Emissions minus offsets, lower is better"
         tableData={netCarbonByGroup.map((d) => ({
           Group: d.label,
           "Baseline (kg)": formatNumber(d.baseline, 1),
@@ -181,7 +181,7 @@ export default function SustainabilityComparative({ data, projectFilter }: Susta
           "Change (kg)": formatNumber(d.midline - d.baseline, 1),
         }))}
       >
-        <DumbbellChart rows={netCarbonByGroup} formatter={(v) => formatNumber(v, 1) + " kg"} height={160} />
+        <DumbbellChart rows={netCarbonByGroup} formatter={(v) => formatNumber(v, 1) + " t"} height={160} />
         <MethodNote
           summary="Net carbon = total emissions (soil, pesticide, electricity, transport, misc, household) − tree carbon offsets. Avg kg CO₂e per farmer per year. Lower is better."
           details={[
@@ -212,7 +212,7 @@ export default function SustainabilityComparative({ data, projectFilter }: Susta
       </div>
 
       {/* ── 4. Carbon Sources Comparison ── */}
-      <ChartContainer title="All Carbon Sources" subtitle="Avg per farmer (kg CO\u2082e)" tableData={carbonCompare}>
+      <ChartContainer title="All Carbon Sources" subtitle="Avg per farmer (t CO₂e); 2026 values are modelled from reported inputs, not variables of the analyst's file" tableData={carbonCompare}>
         <BarChartComponent data={carbonCompare} dataKey="Midline" nameKey="name" layout="vertical" color="#00A17D" height={carbonCompare.length * 28 + 40} tooltipTitle="Carbon" tooltipUnit=" kg" />
         <MethodNote
           summary="Per-source carbon contribution (avg kg CO₂e per farmer). Sources: soil carbon, pesticide, electricity, transportation, misc activities, household, and tree offsets."

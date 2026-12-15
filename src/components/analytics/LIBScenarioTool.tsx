@@ -37,7 +37,6 @@ import {
   type ModeledCrop,
   type CropLever,
   type ModelYear,
-  type ExtrapolationRate,
   type LeverMode,
   type CropTenureRamps,
   MODELED_CROPS,
@@ -50,7 +49,6 @@ import {
   MIN_PROJECTION_YEARS,
   MAX_PROJECTION_YEARS,
   DEFAULT_SUPPLY_SHED_POPULATION,
-  EXTRAPOLATION_RATES,
   DEFAULT_TENURE_CURVE,
   PROGRAM_T1_FARMERS,
   generateYears,
@@ -66,13 +64,16 @@ import {
   downloadScenarioExcel,
   parseScenarioFile,
   LIB_METHODOLOGY,
+  libMethodologyForAnchor,
+  compositionSentence,
+  POPULATION_SOURCES,
 } from "@/lib/utils/libScenarioEngine";
 import { useLatestLockedAnchor } from "@/lib/utils/libProgramStorage";
 import { useAnimatedData } from "@/hooks/useAnimatedData";
 import AnimatedNumber from "@/components/shared/AnimatedNumber";
 import ComparisonPanel from "@/components/analytics/ComparisonPanel";
 import { CROP_COLORS, CROP_NAMES } from "@/lib/data/constants";
-import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatPercent, formatMoneyCompact, formatMoney } from "@/lib/utils/formatters";
 import {
   LineChart,
   Line,
@@ -252,6 +253,7 @@ function KPICard({
   icon: Icon,
   color,
   trend,
+  info,
 }: {
   label: string;
   numericValue: number;
@@ -260,6 +262,8 @@ function KPICard({
   icon: React.ElementType;
   color: string;
   trend?: { value: number; positive: boolean; formatter: (n: number) => string; prefix?: string };
+  /** Provenance of the population figure the tile divides by, shown on hover */
+  info?: string;
 }) {
   return (
     <div className="brand-card p-3 rounded-xl">
@@ -273,6 +277,11 @@ function KPICard({
         <span className="text-[9px] uppercase tracking-wider text-[var(--text-tertiary)] font-semibold">
           {label}
         </span>
+        {info && (
+          <span className="ml-auto cursor-help text-[var(--text-tertiary)]" title={info} aria-label={info} role="img" data-testid="kpi-provenance">
+            <Info size={10} />
+          </span>
+        )}
       </div>
       <div className="text-lg font-bold font-mono text-[var(--text-primary)]">
         <AnimatedNumber value={numericValue} formatter={formatter} duration={800} />
@@ -662,7 +671,7 @@ function TenureRampModal({
             <button onClick={resetToDefault} className="text-[10px] px-2 py-1 rounded hover:bg-[var(--card-bg-hover)] text-[var(--text-secondary)]">
               <RotateCcw size={10} className="inline mr-1" />Reset to Default
             </button>
-            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--card-bg-hover)]">
+            <button onClick={onClose} aria-label="Close tenure ramps" className="p-1.5 rounded-lg hover:bg-[var(--card-bg-hover)]">
               <X size={16} className="text-[var(--text-tertiary)]" />
             </button>
           </div>
@@ -824,8 +833,7 @@ export default function LIBScenarioTool() {
     [params.projectionYears, anchorYear]
   );
 
-  // Without an Annual Lock the round's own benchmark anchors the LIB (2024: $4,933.5;
-  // 2026 midline: Heurista's provisional $5,996.5 for a six-person household).
+  // Without an Annual Lock the round's own benchmark (round-config libUsd) anchors the LIB.
   const paramsWithLock = useMemo<LIBScenarioParams>(
     () => ({
       ...params,
@@ -893,7 +901,6 @@ export default function LIBScenarioTool() {
       !params.includeT1Legacy ||
       JSON.stringify(params.t2YearlyIntake) !== JSON.stringify(defaults.t2YearlyIntake) ||
       params.supplyShEdPopulation !== DEFAULT_SUPPLY_SHED_POPULATION ||
-      params.extrapolationRate !== 0.5 ||
       params.leverMode !== "percentage";
   }, [params]);
 
@@ -906,21 +913,32 @@ export default function LIBScenarioTool() {
   const wheatAcreageChange = useMemo(() => getWheatAcreageChange(params.crops), [params.crops]);
 
   // Chart data — full yearly results from model
+  // Earlier reported rounds are different survey samples, so they get marker-only
+  // keys and the projected series stay null until the anchor year.
   const trajectoryDataRaw = useMemo(
     () =>
-      result.yearlyResults.map((yr) => ({
-        year: yr.year.toString(),
-        "T1 % Above LIB": Number(yr.t1PctAboveLIB.toFixed(1)),
-        "T2 % Above LIB": Number(yr.t2PctAboveLIB.toFixed(1)),
-        "Non-Program % Above LIB": Number(yr.nonProgramPctAboveLIB.toFixed(1)),
-        "Supply Shed KPI": Number(yr.supplyShEdKPI.toFixed(1)),
-        "LIB Benchmark": yr.lib,
-        "T1 Avg Income": yr.t1AvgIncome,
-        "T2 Avg Income": yr.t2AvgIncome,
-        isReported: yr.isReported,
-      })),
-    [result]
+      result.yearlyResults.map((yr) => {
+        const values = {
+          "T1 % Above LIB": Number(yr.t1PctAboveLIB.toFixed(1)),
+          "T2 % Above LIB": Number(yr.t2PctAboveLIB.toFixed(1)),
+          "Non-Program % Above LIB": Number(yr.nonProgramPctAboveLIB.toFixed(1)),
+          "Supply Shed KPI": Number(yr.supplyShEdKPI.toFixed(1)),
+          "LIB Benchmark": yr.lib,
+          "T1 Avg Income": yr.t1AvgIncome,
+          "T2 Avg Income": yr.t2AvgIncome,
+        };
+        const earlierRound = yr.year < anchorYear;
+        const point: Record<string, number | string | boolean | null> = { year: yr.year.toString(), isReported: yr.isReported };
+        for (const [key, value] of Object.entries(values)) {
+          point[key] = earlierRound ? null : value;
+          point[`${key} (reported)`] = earlierRound ? value : null;
+        }
+        return point;
+      }),
+    [result, anchorYear]
   );
+  const hasEarlierReported = reportedRounds.length > 0;
+  const reportedFootnote = `Reported years are survey samples of different composition; the line is the projection from the ${anchorYear} anchor.`;
 
   // Animated trajectory data — lines morph smoothly on lever changes
   const { displayData: trajectoryData } = useAnimatedData(trajectoryDataRaw, {
@@ -951,6 +969,47 @@ export default function LIBScenarioTool() {
 
   // Chart reference year for the highlight marker
   const chartRefYear = params.targetYear;
+
+  // Methodology rows name the round the projection starts from, its sample and its benchmark
+  const anchorYearResult = useMemo(
+    () => result.yearlyResults.find((yr) => yr.year === anchorYear),
+    [result, anchorYear]
+  );
+  const methodologyAnchor = useMemo(
+    () => ({
+      roundId: activeRound,
+      label: roundDef?.label ?? "Baseline",
+      surveyYear: anchorYear,
+      households: data.length,
+      libUsd: paramsWithLock.lockedAnchor?.lib ?? roundDef?.libUsd ?? 0,
+      libSource: roundDef?.libSource ?? LIB_METHODOLOGY.find((r) => r.parameter === "LIB Benchmark")?.source ?? "",
+      source: roundDef?.source ?? "",
+      groups: {
+        t1: data.filter((f) => f.project === "T-1").length,
+        t2: data.filter((f) => f.project === "T-2").length,
+        control: data.filter((f) => f.project === "Control").length,
+      },
+      pctAbove: {
+        t1: anchorYearResult?.t1PctAboveLIB ?? 0,
+        t2: anchorYearResult?.t2PctAboveLIB ?? 0,
+        control: anchorYearResult?.nonProgramPctAboveLIB ?? 0,
+      },
+      projectionYears: params.projectionYears ?? 6,
+    }),
+    [activeRound, roundDef, anchorYear, data, paramsWithLock.lockedAnchor, anchorYearResult, params.projectionYears]
+  );
+  const methodologyRows = useMemo(() => libMethodologyForAnchor(methodologyAnchor), [methodologyAnchor]);
+  const reportedRoundsSentence = rounds
+    .filter((r) => r.available && loadedRounds.includes(r.id))
+    .map((r) => `the ${r.surveyYear} ${r.label.toLowerCase()}`)
+    .join(" and ");
+
+  useEffect(() => {
+    if (!showMethodology) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowMethodology(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showMethodology]);
 
   const cropBarDataRaw = useMemo(
     () =>
@@ -1199,9 +1258,18 @@ export default function LIBScenarioTool() {
               subValue={`${formatNumber(activeResult.supplyShEdAboveLIB)} of ${formatNumber(activeResult.supplyShEdTotalFarmers)} HH`}
               icon={Globe}
               color="#2A1055"
-              trend={activeResult.totalMovedAboveLIB > 0 ? { value: activeResult.totalMovedAboveLIB, formatter: (n) => `${formatNumber(n)} moved above`, prefix: "+", positive: true } : undefined}
+              info={POPULATION_SOURCES}
+              trend={activeResult.totalMovedAboveLIB > 0 ? { value: activeResult.totalMovedAboveLIB, formatter: (n) => `${formatNumber(n)} programme HH moved above since ${anchorYear}`, prefix: "+", positive: true } : undefined}
             />
-            <KPICard label="Avg Income" numericValue={activeResult.totalAvgIncome} formatter={formatUSD} subValue={`LIB: ${formatUSD(activeResult.lib)}`} icon={DollarSign} color="#007BFF" />
+            <KPICard
+              label="Programme Avg Income"
+              numericValue={activeResult.totalAvgIncome}
+              formatter={formatUSD}
+              subValue={`T-1${activeResult.legacyTotalFarmers > 0 ? " + Legacy" : ""} and T-2 weighted ${formatNumber(activeResult.t1TotalFarmers + activeResult.legacyTotalFarmers)} : ${formatNumber(activeResult.t2TotalFarmers)} · LIB ${activeResult.year}: ${formatUSD(activeResult.lib)}`}
+              icon={DollarSign}
+              color="#007BFF"
+              info={`Average household net income across the programme in ${activeResult.year}: the T-1 (and Legacy) survey average weighted by ${formatNumber(activeResult.t1TotalFarmers + activeResult.legacyTotalFarmers)} households and the T-2 average by the ${formatNumber(activeResult.t2TotalFarmers)} T-2 farmers enrolled by then. Non-programme households are not included.`}
+            />
             <KPICard
               label={t1Tile.label}
               numericValue={t1Tile.pct}
@@ -1209,6 +1277,7 @@ export default function LIBScenarioTool() {
               subValue={t1Tile.sub}
               icon={Users}
               color="#007BFF"
+              info={POPULATION_SOURCES}
             />
             <KPICard
               label="T2 Above LIB"
@@ -1217,6 +1286,7 @@ export default function LIBScenarioTool() {
               subValue={`${formatNumber(activeResult.t2AboveLIB)} of ${formatNumber(activeResult.t2TotalFarmers)}`}
               icon={Layers}
               color="#6F42C1"
+              info={POPULATION_SOURCES}
             />
             <KPICard
               label="Non-Program"
@@ -1225,6 +1295,7 @@ export default function LIBScenarioTool() {
               subValue={`${formatNumber(activeResult.nonProgramAboveLIB)} of ${formatNumber(activeResult.nonProgramTotalFarmers)}`}
               icon={Globe}
               color="#FFB703"
+              info={POPULATION_SOURCES}
             />
             <KPICard label="Avg LIB Gap" numericValue={activeResult.totalAvgLIBGap} formatter={formatUSD} subValue="Among below-LIB HH" icon={BarChart3} color="#FB8500" />
           </div>
@@ -1235,7 +1306,7 @@ export default function LIBScenarioTool() {
             <div className="brand-card p-3 rounded-xl">
               <div className="flex items-start justify-between mb-2">
                 <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                  {showDetailTable ? `Detailed Results by Group (${chartRefYear})` : `% Households Above LIB (${modelYears[0]}–${modelYears[modelYears.length - 1]})`}
+                  {showDetailTable ? `Detailed Results by Group (${chartRefYear})` : `% Households Above LIB (${result.yearlyResults[0]?.year ?? modelYears[0]}–${modelYears[modelYears.length - 1]})`}
                 </h4>
                 <button
                   onClick={() => setShowDetailTable(!showDetailTable)}
@@ -1269,7 +1340,7 @@ export default function LIBScenarioTool() {
                         { label: "Total Farmers", t1: formatNumber(activeResult.t1TotalFarmers), legacy: formatNumber(activeResult.legacyTotalFarmers), t2: formatNumber(activeResult.t2TotalFarmers), nonProg: formatNumber(activeResult.nonProgramTotalFarmers), shed: formatNumber(activeResult.supplyShEdTotalFarmers) },
                         { label: "% Above LIB", t1: formatPercent(activeResult.t1PctAboveLIB), legacy: formatPercent(activeResult.legacyPctAboveLIB), t2: formatPercent(activeResult.t2PctAboveLIB), nonProg: formatPercent(activeResult.nonProgramPctAboveLIB), shed: formatPercent(activeResult.supplyShEdKPI) },
                         { label: "# Above LIB", t1: formatNumber(activeResult.t1AboveLIB), legacy: formatNumber(activeResult.legacyAboveLIB), t2: formatNumber(activeResult.t2AboveLIB), nonProg: formatNumber(activeResult.nonProgramAboveLIB), shed: formatNumber(activeResult.supplyShEdAboveLIB) },
-                        { label: "Moved Above LIB", t1: `+${formatNumber(activeResult.t1MovedAboveLIB)}`, legacy: "\u2014", t2: `+${formatNumber(activeResult.t2MovedAboveLIB)}`, nonProg: "\u2014", shed: `+${formatNumber(activeResult.totalMovedAboveLIB)}` },
+                        { label: `Moved Above LIB since ${anchorYear}`, t1: `+${formatNumber(activeResult.t1MovedAboveLIB)}`, legacy: "\u2014", t2: `+${formatNumber(activeResult.t2MovedAboveLIB)}`, nonProg: "\u2014", shed: `+${formatNumber(activeResult.totalMovedAboveLIB)}` },
                         { label: "Avg Income", t1: formatUSD(activeResult.t1AvgIncome), legacy: formatUSD(activeResult.legacyAvgIncome), t2: formatUSD(activeResult.t2AvgIncome), nonProg: formatUSD(activeResult.nonProgramAvgIncome), shed: formatUSD(activeResult.totalAvgIncome) },
                         { label: "Median Income", t1: formatUSD(activeResult.t1MedianIncome), legacy: "\u2014", t2: formatUSD(activeResult.t2MedianIncome), nonProg: "\u2014", shed: "\u2014" },
                         { label: "Avg LIB Gap", t1: formatUSD(activeResult.t1AvgLIBGap), legacy: "\u2014", t2: formatUSD(activeResult.t2AvgLIBGap), nonProg: "\u2014", shed: formatUSD(activeResult.totalAvgLIBGap) },
@@ -1312,6 +1383,10 @@ export default function LIBScenarioTool() {
                       <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                       <Tooltip content={<ChartTooltip />} />
                       <ReferenceLine x={chartRefYear.toString()} stroke="var(--color-accent)" strokeWidth={2} strokeDasharray="4 4" opacity={0.6} />
+                      <Line type="monotone" dataKey="T1 % Above LIB (reported)" stroke="none" dot={{ r: 3, fill: "#007BFF" }} name="T1 % Above LIB (reported)" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="T2 % Above LIB (reported)" stroke="none" dot={{ r: 3, fill: "#6F42C1" }} name="T2 % Above LIB (reported)" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Non-Program % Above LIB (reported)" stroke="none" dot={{ r: 3, fill: "#FFB703" }} name="Non-Program % Above LIB (reported)" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Supply Shed KPI (reported)" stroke="none" dot={{ r: 3, fill: "#2A1055" }} name="Supply Shed KPI (reported)" isAnimationActive={false} />
                       <Line type="monotone" dataKey="T1 % Above LIB" stroke="#007BFF" strokeWidth={1.5} dot={{ r: 2, fill: "#007BFF" }} name="T1 % Above LIB" isAnimationActive={false} />
                       <Line type="monotone" dataKey="T2 % Above LIB" stroke="#6F42C1" strokeWidth={1.5} dot={{ r: 2, fill: "#6F42C1" }} name="T2 % Above LIB" isAnimationActive={false} />
                       <Line type="monotone" dataKey="Non-Program % Above LIB" stroke="#FFB703" strokeWidth={1.5} strokeDasharray="4 2" dot={{ r: 2, fill: "#FFB703" }} name="Non-Program % Above LIB" isAnimationActive={false} />
@@ -1323,7 +1398,8 @@ export default function LIBScenarioTool() {
                         name="Supply Shed KPI"
                         isAnimationActive={false}
                         dot={(props: Record<string, unknown>) => {
-                          const { cx, cy, payload, stroke } = props as { cx: number; cy: number; payload: { year: string; isReported?: boolean }; stroke: string };
+                          const { cx, cy, payload, stroke } = props as { cx: number; cy: number | null; payload: { year: string; isReported?: boolean }; stroke: string };
+                          if (cy == null) return <g key={`dot-${payload?.year}`} />;
                           const isTarget = payload?.year === chartRefYear.toString();
                           const isRep = payload?.isReported;
                           return (
@@ -1364,6 +1440,9 @@ export default function LIBScenarioTool() {
                       <span className="text-[8px] text-[var(--text-tertiary)]">Projected</span>
                     </div>
                   </div>
+                  {hasEarlierReported && (
+                    <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+                  )}
                 </>
               )}
             </div>
@@ -1377,9 +1456,12 @@ export default function LIBScenarioTool() {
                 <LineChart data={trajectoryData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
                   <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
-                  <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`} />
+                  <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoneyCompact(v)} />
                   <Tooltip content={<ChartTooltip />} />
                   <ReferenceLine x={chartRefYear.toString()} stroke="var(--color-accent)" strokeWidth={2} strokeDasharray="4 4" opacity={0.6} />
+                  <Line type="monotone" dataKey="LIB Benchmark (reported)" stroke="none" dot={{ r: 3, fill: "#FB8500" }} name="LIB Benchmark (reported)" isAnimationActive={false} />
+                  <Line type="monotone" dataKey="T1 Avg Income (reported)" stroke="none" dot={{ r: 3, fill: "#007BFF" }} name="T1 Avg Income (reported)" isAnimationActive={false} />
+                  <Line type="monotone" dataKey="T2 Avg Income (reported)" stroke="none" dot={{ r: 3, fill: "#6F42C1" }} name="T2 Avg Income (reported)" isAnimationActive={false} />
                   <Line type="monotone" dataKey="LIB Benchmark" stroke="#FB8500" strokeWidth={2} strokeDasharray="6 3" dot={false} name="LIB Benchmark" isAnimationActive={false} />
                   <Line type="monotone" dataKey="T1 Avg Income" stroke="#007BFF" strokeWidth={2} dot={{ r: 3, fill: "#007BFF" }} name="T1 Avg Income" isAnimationActive={false} />
                   <Line type="monotone" dataKey="T2 Avg Income" stroke="#6F42C1" strokeWidth={2} dot={{ r: 3, fill: "#6F42C1" }} name="T2 Avg Income" isAnimationActive={false} />
@@ -1393,6 +1475,9 @@ export default function LIBScenarioTool() {
                   </div>
                 ))}
               </div>
+              {hasEarlierReported && (
+                <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+              )}
             </div>
           </div>
 
@@ -1406,7 +1491,7 @@ export default function LIBScenarioTool() {
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={cropBarData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
-                    <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${v}`} />
+                    <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoney(v)} />
                     <YAxis type="category" dataKey="crop" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} width={60} />
                     <Tooltip content={<ChartTooltip />} />
                     <Bar dataKey="Baseline" fill="#17A2B8" barSize={8} radius={[0, 2, 2, 0]} name="Baseline Income" isAnimationActive={false} />
@@ -1635,57 +1720,6 @@ export default function LIBScenarioTool() {
                         />
                         <p className="text-[9px] text-[var(--text-tertiary)] mt-0.5">KPI denominator — total estimated farmers in supply shed</p>
                       </div>
-                      {/* Extrapolation rate */}
-                      <div>
-                        <label className="text-[10px] text-[var(--text-secondary)] font-medium">Extrapolation Rate</label>
-                        <div className="flex gap-1 mt-1">
-                          {EXTRAPOLATION_RATES.map((rate) => (
-                            <button
-                              key={rate}
-                              onClick={() => setParams((p) => ({ ...p, extrapolationRate: rate }))}
-                              className="flex-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-colors"
-                              style={{
-                                background: params.extrapolationRate === rate ? "rgba(42,16,85,0.15)" : "var(--card-bg)",
-                                border: `1px solid ${params.extrapolationRate === rate ? "#2A1055" : "var(--card-border)"}`,
-                                color: params.extrapolationRate === rate ? "#2A1055" : "var(--text-tertiary)",
-                              }}
-                            >
-                              {(rate * 100).toFixed(0)}%
-                            </button>
-                          ))}
-                        </div>
-                        <p className="text-[9px] text-[var(--text-tertiary)] mt-0.5">How much of the supply shed the data credibly represents</p>
-                      </div>
-                      {/* Lever mode toggle */}
-                      <div>
-                        <label className="text-[10px] text-[var(--text-secondary)] font-medium">Lever Input Mode</label>
-                        <div className="flex gap-1 mt-1">
-                          {([["percentage", "%"] , ["fixed", "₹"]] as const).map(([mode, label]) => {
-                            const isDisabled = mode === "fixed";
-                            return (
-                              <button
-                                key={mode}
-                                disabled={isDisabled}
-                                onClick={() => !isDisabled && setParams((p) => ({ ...p, leverMode: mode as LeverMode }))}
-                                className="flex-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-colors"
-                                title={isDisabled ? "Target values arrive with the driver-based update" : undefined}
-                                style={{
-                                  background: params.leverMode === mode ? "rgba(0,161,125,0.15)" : "var(--card-bg)",
-                                  border: `1px solid ${params.leverMode === mode ? "var(--color-accent)" : "var(--card-border)"}`,
-                                  color: params.leverMode === mode ? "var(--color-accent)" : "var(--text-tertiary)",
-                                  opacity: isDisabled ? 0.45 : 1,
-                                  cursor: isDisabled ? "not-allowed" : "pointer",
-                                }}
-                              >
-                                {label} {mode === "percentage" ? "Change" : "Value"}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="text-[9px] text-[var(--text-tertiary)] mt-0.5">
-                          Enter changes as % from baseline. ₹ target values arrive with the driver-based update.
-                        </p>
-                      </div>
                     </div>
                   </div>
 
@@ -1880,6 +1914,7 @@ export default function LIBScenarioTool() {
                 </div>
                 <button
                   onClick={() => setShowMethodology(false)}
+                  aria-label="Close methodology"
                   className="p-1.5 rounded-lg hover:bg-[var(--card-bg-hover)] transition-colors cursor-pointer"
                 >
                   <X size={16} className="text-[var(--text-tertiary)]" />
@@ -1892,7 +1927,7 @@ export default function LIBScenarioTool() {
                   This tool calculates the <strong className="text-[var(--text-primary)]">Mint Segment Living Income KPI</strong> across the full supply shed —
                   23,875 T1 program farmers (a fixed total; the offboarding plan moves farmers to Legacy status within it), up to 10,000 T2 farmers,
                   and the non-program supply shed population (modeled from control group data). The KPI = % of total supply shed at or above the inflation-adjusted LIB.
-                  Reported years show actual calculated KPIs from the survey rounds (the 2024 baseline and, once selected, the 2026 Heurista midline); projected years run scenarios forward from the anchor round chosen in the header.
+                  Reported years show the KPIs calculated from the survey rounds ({reportedRoundsSentence}); projected years run scenarios forward from the anchor round chosen in the header.
                   The LIB inflates by CPI only, matching the Annual Lock basis per Mars KPI guidance.
                 </p>
 
@@ -1909,7 +1944,7 @@ export default function LIBScenarioTool() {
                       </tr>
                     </thead>
                     <tbody>
-                      {LIB_METHODOLOGY.map((row, i) => (
+                      {methodologyRows.map((row, i) => (
                         <tr key={i} className="border-t border-[var(--card-border)]">
                           <td className="py-2 px-3 text-[var(--text-primary)] font-medium whitespace-nowrap align-top">{row.parameter}</td>
                           <td className="py-2 px-3 text-[var(--text-secondary)] font-mono align-top whitespace-nowrap">{row.elasticity}</td>
@@ -1917,7 +1952,7 @@ export default function LIBScenarioTool() {
                           <td className="py-2 px-3 text-[var(--text-secondary)] align-top">
                             {row.mechanism}
                           </td>
-                          <td className="py-2 px-3 align-top whitespace-nowrap">
+                          <td className="py-2 px-3 align-top min-w-[14rem] max-w-xs">
                             {row.sourceUrl ? (
                               <a
                                 href={row.sourceUrl}
@@ -1941,6 +1976,14 @@ export default function LIBScenarioTool() {
                 {/* Footnotes */}
                 <div className="space-y-2 text-[10px] text-[var(--text-tertiary)] leading-relaxed">
                   <p>
+                    <strong className="text-[var(--text-secondary)]">Anchor round:</strong> {methodologyAnchor.label} {methodologyAnchor.surveyYear} survey,{" "}
+                    {formatNumber(methodologyAnchor.households)} households ({formatNumber(methodologyAnchor.groups.t1)} T-1, {formatNumber(methodologyAnchor.groups.t2)} T-2,{" "}
+                    {formatNumber(methodologyAnchor.groups.control)} Control); records: {methodologyAnchor.source}; benchmark: {methodologyAnchor.libSource}.
+                  </p>
+                  <p>
+                    <strong className="text-[var(--text-secondary)]">Population figures:</strong> {POPULATION_SOURCES}.
+                  </p>
+                  <p>
                     <strong className="text-[var(--text-secondary)]">Farmer groups:</strong> The T1 program totals 23,875 farmers — a fixed anchor.
                     Active T1 farmers receive full lever effects; the offboarding plan (Include T1 Legacy) moves farmers to Legacy status, where income
                     retains its baseline level and inflates with the LIB rate but receives no program lever effects. T2 farmers join in annual cohorts
@@ -1949,21 +1992,19 @@ export default function LIBScenarioTool() {
                   <p>
                     <strong className="text-[var(--text-secondary)]">Rabi land balance:</strong> Potato, wheat, and mustard compete for the same
                     Rabi-season land. Wheat has no intervention levers — when potato or mustard acreage changes, wheat&apos;s acreage absorbs the
-                    land balance (baseline Rabi shares: potato 40%, wheat 36%, mustard 24%).
+                    land balance (Rabi shares from the 2024 baseline crop files: potato 40%, wheat 36%, mustard 24%).
                   </p>
                   <p>
-                    <strong className="text-[var(--text-secondary)]">Cost model:</strong> Per-crop cost ratios are derived from the baseline crop
-                    data as cost/revenue = 1 − net income/income: mint 52%, rice 58%, potato 42%, wheat 51%, mustard 54%. Ratios are pooled across
-                    farmer groups until group-tagged crop data lands. The cost lever adjusts each crop&apos;s own cost base.
+                    <strong className="text-[var(--text-secondary)]">Cost model:</strong> Per-crop cost ratios come from the 2024 baseline crop
+                    files as cost/revenue = 1 − net income/income (mint 52%, rice 58%, potato 42%, wheat 51%, mustard 54%), pooled across farmer
+                    groups, and are applied to the anchor round&apos;s crop incomes. The cost lever adjusts each crop&apos;s own cost base.
                   </p>
                   <p>
                     <strong className="text-[var(--text-secondary)]">Off-farm income:</strong> Income from wages, remittances, and non-agricultural
                     activities moves with the Off-Farm lever (scaled by tenure for T2); with the lever at 0 it inflates with the baseline rate.
                   </p>
                   <p>
-                    <strong className="text-[var(--text-secondary)]">KPI composition effect:</strong> The T2 baseline survey sample is substantially
-                    better-off than T1 or Control (67% vs 11% vs 4% above LIB in 2024). Enrolling T2 cohorts therefore raises the Supply Shed KPI
-                    even with no income gains — year-over-year KPI movement reflects enrollment composition as well as income change.
+                    <strong className="text-[var(--text-secondary)]">KPI composition effect:</strong> {compositionSentence(methodologyAnchor)}
                   </p>
                 </div>
               </div>

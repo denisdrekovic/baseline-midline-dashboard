@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { AlertTriangle, GitCompareArrows } from "lucide-react";
 import type { Farmer } from "@/lib/data/types";
-import { generateComparativeInsights } from "@/lib/utils/comparativeChatEngine";
+import { generateComparativeInsights, matchPanel } from "@/lib/utils/comparativeChatEngine";
 import InsightCard from "./InsightCard";
 import { formatNumber } from "@/lib/utils/formatters";
 
@@ -13,19 +13,23 @@ interface Props {
 }
 
 export default function ComparativeInsightsTab({ baselineFarmers, midlineFarmers }: Props) {
+  const panelCount = useMemo(
+    () => matchPanel(baselineFarmers, midlineFarmers).length,
+    [baselineFarmers, midlineFarmers]
+  );
   const insights = useMemo(
     () => generateComparativeInsights(baselineFarmers, midlineFarmers),
     [baselineFarmers, midlineFarmers]
   );
 
-  if (baselineFarmers.length < 10 || midlineFarmers.length < 10) {
+  if (panelCount < 10) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center px-4">
         <AlertTriangle size={32} className="text-[var(--text-tertiary)] mb-3" />
         <h3 className="text-sm font-semibold mb-1">Insufficient Data</h3>
         <p className="text-xs text-[var(--text-tertiary)] max-w-md">
-          Comparative insights require at least 10 farmers in each round.
-          Broaden your geographic selection.
+          Comparative insights need at least 10 households interviewed in both rounds
+          within the current selection ({formatNumber(panelCount)} now). Broaden your geographic selection.
         </p>
       </div>
     );
@@ -33,7 +37,6 @@ export default function ComparativeInsightsTab({ baselineFarmers, midlineFarmers
 
   return (
     <div className="overflow-y-auto h-full p-4">
-      {/* Banner */}
       <div
         className="flex items-center gap-3 p-4 rounded-2xl mb-5"
         style={{
@@ -49,23 +52,20 @@ export default function ComparativeInsightsTab({ baselineFarmers, midlineFarmers
         </div>
         <div>
           <p className="text-sm font-bold text-[var(--text-primary)]">
-            Baseline → Midline Measured Changes
+            Same households, 2024 and 2026
           </p>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Real observed differences across{" "}
-            <span className="font-mono font-bold" style={{ color: "var(--color-baseline)" }}>
-              {formatNumber(baselineFarmers.length)}
-            </span>{" "}
-            baseline and{" "}
             <span className="font-mono font-bold" style={{ color: "var(--color-accent)" }}>
-              {formatNumber(midlineFarmers.length)}
+              {formatNumber(panelCount)}
             </span>{" "}
-            midline farmers — not predictions.
+            panel households, interviewed in both rounds and read against their own 2024 record
+            ({formatNumber(baselineFarmers.length)} households were surveyed in 2024 and{" "}
+            {formatNumber(midlineFarmers.length)} in 2026). The cards describe how the panel moved;
+            the midline report&apos;s matched comparison, not these figures, estimates the programme effect.
           </p>
         </div>
       </div>
 
-      {/* Insight cards grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
         {insights.map((insight, i) => (
           <InsightCard key={insight.id} insight={insight} index={i} />

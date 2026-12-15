@@ -31,19 +31,9 @@ export const CROP_NAMES: Record<string, string> = {
 
 export const CROPS = ["mint", "rice", "potato", "wheat", "mustard"] as const;
 
+/** The eight women's influence items N7 to N14, asked in both rounds in this order
+ *  (2026 codebook: the score women_empowerment is T1 to T8 in both years). */
 export const WOMEN_EMPOWERMENT_QUESTIONS = [
-  "Agricultural production",
-  "Livestock management",
-  "Non-farm activities",
-  "Income usage",
-  "Credit & savings",
-  "Community groups",
-  "Freedom of movement",
-  "Time allocation",
-];
-
-/** The 2026 midline asked a different set of eight influence questions (N7 to N14). */
-export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = [
   "Crops: grow & sell",
   "Crop income use",
   "Household finances",
@@ -54,19 +44,31 @@ export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = [
   "Economic freedom",
 ];
 
-export function womenQuestionLabels(round: string): string[] {
-  return round === "midline" ? WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE : WOMEN_EMPOWERMENT_QUESTIONS;
-}
+/** The same items for narrow axes, in the same order. */
+export const WOMEN_EMPOWERMENT_QUESTIONS_SHORT = [
+  "Crops",
+  "Crop income",
+  "Finances",
+  "Education",
+  "Healthcare",
+  "Community",
+  "Assets",
+  "Econ. freedom",
+];
 
-/** Baseline question index ↔ midline question index where the two rounds asked the same thing.
- *  Keys and values are 1-based (womenQ1 … womenQ8). */
-export const WOMEN_QUESTION_CROSSWALK: Record<number, number> = {
-  1: 1, // agricultural production ↔ growing & selling crops
-  4: 2, // income usage ↔ spending crop income
-  5: 3, // credit & savings ↔ household finances
-  6: 6, // community groups ↔ community meetings
-  3: 8, // non-farm activities ↔ freedom for economic activity
-};
+/** Questionnaire codes of womenQ1 … womenQ8. */
+export const WOMEN_QUESTION_CODES = ["N7", "N8", "N9", "N10", "N11", "N12", "N13", "N14"];
+
+/** Items compared between rounds, N10 to N13 (1-based womenQ indices), on the analyst's instruction.
+ *  N8, N9 and N14 were reworded to the first person in 2026; N7 kept its wording but is omitted too. */
+export const WOMEN_QUESTIONS_UNCHANGED = [4, 5, 6, 7] as const;
+
+/** Items reworded to the first person in 2026 (N8, N9 and N14; 1-based womenQ indices). */
+export const WOMEN_QUESTIONS_REWORDED = [2, 3, 8] as const;
+
+export function womenQuestionLabels(_round: string): string[] {
+  return WOMEN_EMPOWERMENT_QUESTIONS;
+}
 
 export const MAP_CENTER: [number, number] = [26.943, 81.396];
 export const MAP_ZOOM = 10;
@@ -75,17 +77,17 @@ export const TILE_URL =
 export const TILE_ATTRIBUTION =
   '&copy; Esri, Maxar, Earthstar Geographics';
 
-// Dark tile
+// Dark tile (Esri Dark Gray Canvas; the CARTO basemaps now require an API key)
 export const TILE_URL_DARK =
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 export const TILE_ATTRIBUTION_DARK =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
-// Administrative / light tile (CARTO Positron — clean, shows labels & boundaries)
+// Administrative / light tile (Esri Light Gray Canvas: clean, shows labels and boundaries)
 export const TILE_URL_ADMIN =
-  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 export const TILE_ATTRIBUTION_ADMIN =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
 export const GENDER_COLORS = {
   Male: "#007BFF",
