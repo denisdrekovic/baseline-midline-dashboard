@@ -449,11 +449,30 @@ export default function ComparisonPanel({
     [scenarioResults]
   );
 
+  // Earlier survey rounds (identical across scenarios, no levers) are different
+  // samples from the anchor round: they appear as markers before the projection.
+  const earlierReported = useMemo(
+    () => (scenarioResults[0]?.result.yearlyResults ?? []).filter((yr) => yr.isReported && yr.year < anchorYear),
+    [scenarioResults, anchorYear]
+  );
+  const chartYears = useMemo(
+    () => [...earlierReported.map((yr) => yr.year), ...modelYears],
+    [earlierReported, modelYears]
+  );
+  const reportedFootnote = `Reported years are survey samples of different composition; the line is the projection from the ${anchorYear} anchor.`;
+
   const pctAboveLIBData = useMemo(() => {
-    return modelYears.map((year, yi) => {
+    return chartYears.map((year) => {
       const point: Record<string, unknown> = { year: year.toString() };
+      const reported = earlierReported.find((yr) => yr.year === year);
+      if (reported) {
+        point["Reported_Total"] = Number(reported.totalPctAboveLIB.toFixed(1));
+        point["Reported_T1"] = Number(reported.t1PctAboveLIB.toFixed(1));
+        point["Reported_T2"] = Number(reported.t2PctAboveLIB.toFixed(1));
+        return point;
+      }
       for (const sr of scenarioResults) {
-        const yr = sr.result.yearlyResults[yi] ?? sr.result.yearlyResults.at(-1);
+        const yr = sr.result.yearlyResults.find((r) => r.year === year) ?? sr.result.yearlyResults.at(-1);
         if (!yr) continue;
         const prefix = sr.params.name;
         point[`${prefix}_Total`] = Number(yr.totalPctAboveLIB.toFixed(1));
@@ -462,25 +481,32 @@ export default function ComparisonPanel({
       }
       return point;
     });
-  }, [modelYears, scenarioResults]);
+  }, [chartYears, earlierReported, scenarioResults]);
 
   const { displayData: pctAboveLIBAnimated } = useAnimatedData(pctAboveLIBData, { duration: 800, enabled: true });
 
   const incomeData = useMemo(() => {
-    return modelYears.map((year, yi) => {
+    return chartYears.map((year) => {
       const point: Record<string, unknown> = { year: year.toString() };
+      const reported = earlierReported.find((yr) => yr.year === year);
+      if (reported) {
+        point["Reported_T1"] = reported.t1AvgIncome;
+        point["Reported_T2"] = reported.t2AvgIncome;
+        point["Reported_LIB"] = reported.lib;
+        return point;
+      }
       for (const sr of scenarioResults) {
-        const yr = sr.result.yearlyResults[yi] ?? sr.result.yearlyResults.at(-1);
+        const yr = sr.result.yearlyResults.find((r) => r.year === year) ?? sr.result.yearlyResults.at(-1);
         if (!yr) continue;
         const prefix = sr.params.name;
         point[`${prefix}_T1`] = yr.t1AvgIncome;
         point[`${prefix}_T2`] = yr.t2AvgIncome;
       }
-      const firstYr = scenarioResults[0]?.result.yearlyResults[yi];
+      const firstYr = scenarioResults[0]?.result.yearlyResults.find((r) => r.year === year);
       if (firstYr) point["LIB Benchmark"] = firstYr.lib;
       return point;
     });
-  }, [modelYears, scenarioResults]);
+  }, [chartYears, earlierReported, scenarioResults]);
 
   const { displayData: incomeAnimated } = useAnimatedData(incomeData, { duration: 800, enabled: true });
 
@@ -868,6 +894,9 @@ export default function ComparisonPanel({
                       <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
                       <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                       <Tooltip content={<ComparisonTooltip />} />
+                      <Line type="monotone" dataKey="Reported_Total" stroke="none" dot={{ r: 3, fill: "#2A1055" }} name="Reported Total %" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T1" stroke="none" dot={{ r: 2.5, fill: "#007BFF" }} name="Reported T1 %" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T2" stroke="none" dot={{ r: 2.5, fill: "#6F42C1" }} name="Reported T2 %" isAnimationActive={false} />
                       {scenarioResults.map((sr) => {
                         const color = colorMap.get(sr.params.name) || "#888";
                         const isBAU = sr.params.name === "Business as Usual";
@@ -896,7 +925,16 @@ export default function ComparisonPanel({
                         </div>
                       );
                     })}
+                    {earlierReported.length > 0 && (
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 rounded-full" style={{ background: "#2A1055" }} />
+                        <span className="text-[9px] text-[var(--text-tertiary)]">Reported</span>
+                      </div>
+                    )}
                   </div>
+                  {earlierReported.length > 0 && (
+                    <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+                  )}
                 </div>
 
                 {/* Chart 2: Average Income vs LIB */}
@@ -908,6 +946,9 @@ export default function ComparisonPanel({
                       <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
                       <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`} />
                       <Tooltip content={<ComparisonTooltip />} />
+                      <Line type="monotone" dataKey="Reported_LIB" stroke="none" dot={{ r: 3, fill: "#FB8500" }} name="Reported LIB Benchmark" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T1" stroke="none" dot={{ r: 3, fill: "#007BFF" }} name="Reported T1 Income" isAnimationActive={false} />
+                      <Line type="monotone" dataKey="Reported_T2" stroke="none" dot={{ r: 2.5, fill: "#6F42C1" }} name="Reported T2 Income" isAnimationActive={false} />
                       <Line type="monotone" dataKey="LIB Benchmark" stroke="#FB8500" strokeWidth={2} strokeDasharray="6 3" dot={false} name="LIB Benchmark" isAnimationActive={false} />
                       {scenarioResults.map((sr) => {
                         const color = colorMap.get(sr.params.name) || "#888";
@@ -941,6 +982,9 @@ export default function ComparisonPanel({
                       <span className="text-[9px] text-[var(--text-tertiary)]">LIB</span>
                     </div>
                   </div>
+                  {earlierReported.length > 0 && (
+                    <p className="mt-1 text-center text-[9px] text-[var(--text-tertiary)]">{reportedFootnote}</p>
+                  )}
                 </div>
               </div>
 

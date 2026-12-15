@@ -351,7 +351,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           STORYLINE ORDER (Mars LIB-focused narrative)
           1. Where are we now? → Hero KPIs
           2. Key findings → AI Insights
-          3. Did the program work? → Treatment Effects (DiD)
+          3. How did group means move relative to Control? → Unadjusted DiD
           4. Visual proof → Parallel Trends
           5. Which group improved most? → LIB by Group dumbbell
           6. Who crossed the threshold? → Alluvial LIB transitions
@@ -372,13 +372,13 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         </div>
       )}
 
-      {/* ── 3. Treatment Effects (DiD) — "Did the program work?" ── */}
+      {/* ── 3. Unadjusted difference in differences — group means relative to Control ── */}
       {projectFilter !== "Control" && (<div className="space-y-2">
         <h3
           className="text-xs font-bold uppercase tracking-wider text-[var(--text-tertiary)]"
           style={{ fontFamily: "var(--font-heading)" }}
         >
-          Treatment Effects (Diff-in-Diff)
+          Unadjusted Difference in Differences
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {didResults
@@ -388,9 +388,9 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           ))}
         </div>
         <MethodNote
-          summary={`Difference-in-Differences (DiD): Net Effect = (Treatment_midline \u2212 Treatment_baseline) \u2212 (Control_midline \u2212 Control_baseline). Controls for time-invariant confounders common to both groups.`}
+          summary={`Unadjusted difference in differences: (Treatment_midline \u2212 Treatment_baseline) \u2212 (Control_midline \u2212 Control_baseline) on group means. The midline report\u2019s matched comparison, not this figure, estimates the programme effect.`}
           details={[
-            `The DiD estimator isolates the treatment effect by subtracting the control group\u2019s change from the treatment group\u2019s change, removing secular trends and baseline-level differences.`,
+            `Each card subtracts the control group\u2019s change in the group mean from the treatment group\u2019s change. The two rounds are survey samples of different composition (the 2024 and 2026 rounds share only part of their households), so the figure describes how the averages moved rather than what the programme caused.`,
             `Statistical significance is assessed via two-sample t-tests with Welch\u2019s correction for unequal variances. Effect size reported as Cohen\u2019s d.`,
           ]}
           caveats={[
@@ -402,7 +402,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         />
       </div>)}
 
-      {/* ── 4. Parallel Trends — "Visual proof of treatment effect" ── */}
+      {/* ── 4. Parallel Trends — group means against the control trend ── */}
       <ChartContainer
         title="Parallel Trends — Median Income by Group"
         subtitle="Treatment vs Control — dashed line shows projected path without intervention"
@@ -426,14 +426,14 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         <MethodNote
           summary="Difference-in-Differences visualised: dashed line projects where treatment groups would be if they followed the control group's trend (i.e., no intervention effect)."
           details={[
-            `Projected value = Treatment_baseline + (Control_midline \u2212 Control_baseline). The gap between the actual treatment line and this projection is the DiD treatment effect estimate.`,
+            `Projected value = Treatment_baseline + (Control_midline \u2212 Control_baseline). The gap between the actual treatment line and this projection is the unadjusted difference in differences.`,
             "Median income (not mean) is used to reduce sensitivity to outliers in skewed income distributions.",
           ]}
           caveats={[
             `With only 2 time points the parallel trends assumption is untestable \u2014 pre-intervention parallel trajectories cannot be verified.`,
             `Non-random group assignment \u2014 groups may have differed systematically at baseline.`,
-            "Medians do not decompose linearly like means, so standard DiD regression properties do not strictly hold.",
-            `No confidence intervals shown \u2014 visual gaps should be interpreted alongside the Treatment Effects statistical tests above.`,
+            "Medians do not decompose linearly like means, so the usual DiD estimator properties do not strictly hold.",
+            `No confidence intervals shown \u2014 the midline report\u2019s matched comparison, not the visual gap, estimates the programme effect.`,
           ]}
         />
       </ChartContainer>
@@ -613,7 +613,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         <MethodNote
           summary="Unadjusted pre-post comparison per project group. Colour maps direction (green = improvement, red = decline) and intensity maps magnitude relative to the largest change observed."
           caveats={[
-            `Does not control for confounders or secular trends \u2014 refer to the Treatment Effects cards above for causal estimates.`,
+            `Does not control for confounders or secular trends \u2014 the midline report\u2019s matched estimates, not these cells, attribute change to the programme.`,
             `Percentage-point and absolute changes are shown; interpret magnitudes in context of each metric\u2019s scale.`,
           ]}
         />
@@ -641,7 +641,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
           <MethodNote
             summary={`Descriptive: unadjusted aggregate values at each time point. Percentage change = (midline \u2212 baseline) / |baseline|. Metrics are ranked by absolute % change.`}
             caveats={[
-              `These are population-level descriptive statistics, not causal estimates \u2014 refer to the Treatment Effects cards for impact attribution.`,
+              `These are population-level descriptive statistics, not causal estimates \u2014 the midline report\u2019s matched estimates, not these slopes, attribute change to the programme.`,
             ]}
           />
         </ChartContainer>

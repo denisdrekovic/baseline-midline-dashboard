@@ -311,8 +311,8 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "comparison",
       icon: "Leaf",
-      title: "Treatment vs Control: Program Impact",
-      body: `T-1 (n=${t1.farmers.length}) earns ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% more` : `${Math.abs(incomeDiff).toFixed(0)}% less`} than Control (n=${ctrl.farmers.length}): $${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr. LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control). ${incomeDiff > 10 ? "The program shows a meaningful positive treatment effect." : incomeDiff > 0 ? "The treatment effect is modest — consider intensifying key interventions." : "No clear positive treatment effect detected — review program design."}`,
+      title: "T-1 vs Control: unadjusted difference in means",
+      body: `T-1 (n=${t1.farmers.length}) mean net income is ${incomeDiff > 0 ? `${incomeDiff.toFixed(0)}% higher` : `${Math.abs(incomeDiff).toFixed(0)}% lower`} than Control (n=${ctrl.farmers.length}): $${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr. LIB attainment: ${t1.aboveLIBPct.toFixed(1)}% (T-1) vs ${ctrl.aboveLIBPct.toFixed(1)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
       severity: incomeDiff > 10 ? "success" : incomeDiff > 0 ? "info" : "warning",
     });
   }
@@ -371,8 +371,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "comparison",
       icon: "Users",
-      title: `${better.label} Outperforms ${worse.label}`,
-      body: `${better.label} (${better.farmers.length} farmers) averages $${Math.round(better.avgIncome).toLocaleString()}/yr — ${pctDiff.toFixed(0)}% more than ${worse.label} ($${Math.round(worse.avgIncome).toLocaleString()}/yr). LIB attainment: ${better.aboveLIBPct.toFixed(0)}% vs ${worse.aboveLIBPct.toFixed(0)}%.${farmSizeNote}`,
+      title: `${better.label} vs ${worse.label}: unadjusted income difference`,
+      body: `${better.label} (${better.farmers.length} farmers) averages $${Math.round(better.avgIncome).toLocaleString()}/yr — ${pctDiff.toFixed(0)}% more than ${worse.label} ($${Math.round(worse.avgIncome).toLocaleString()}/yr). LIB attainment: ${better.aboveLIBPct.toFixed(0)}% vs ${worse.aboveLIBPct.toFixed(0)}%.${farmSizeNote} The groups differ in composition; the midline report's matched estimates, not this difference, attribute income to the programme.`,
       severity: pctDiff > 15 ? "success" : "info",
     });
   }
@@ -389,8 +389,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       insights.push({
         type: "highlight",
         icon: "Heart",
-        title: "T-2 Women Empowerment Paradox",
-        body: `Despite highest incomes, T-2 scores lowest on women empowerment (${t2AvgEmp.toFixed(1)}/8 vs T-1's ${t1AvgEmp.toFixed(1)}/8). ${t2LowEmpPct.toFixed(0)}% of T-2 households score below 4. Economic gains may not be translating to household equity — gender-inclusive programming is needed.`,
+        title: "T-2: highest income, lowest women empowerment score",
+        body: `T-2 has the highest mean income and the lowest mean women empowerment score (${t2AvgEmp.toFixed(1)}/8 vs T-1's ${t1AvgEmp.toFixed(1)}/8). ${t2LowEmpPct.toFixed(0)}% of T-2 households score below 4. This is a cross-sectional description of the groups, not an estimate of the programme's effect.`,
         severity: "warning",
       });
     }
@@ -402,8 +402,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "highlight",
       icon: "Star",
-      title: "Program Effect vs Control (Reference)",
-      body: `T-1 treatment farmers earn ${premium > 0 ? `${premium.toFixed(0)}% more` : `${Math.abs(premium).toFixed(0)}% less`} than the Control group ($${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr). GAP adoption: ${t1.gapAdoptPct.toFixed(0)}% (T-1) vs ${ctrl.gapAdoptPct.toFixed(0)}% (Control). ${premium > 10 ? "Clear positive program impact." : premium > 0 ? "Modest positive impact — room for improvement." : "No detectable positive impact — program review warranted."}`,
+      title: "T-1 vs Control (reference, unadjusted)",
+      body: `T-1 mean net income is ${premium > 0 ? `${premium.toFixed(0)}% higher` : `${Math.abs(premium).toFixed(0)}% lower`} than the Control group's ($${Math.round(t1.avgIncome).toLocaleString()} vs $${Math.round(ctrl.avgIncome).toLocaleString()}/yr). GAP adoption: ${t1.gapAdoptPct.toFixed(0)}% (T-1) vs ${ctrl.gapAdoptPct.toFixed(0)}% (Control). The midline report's matched comparison, not this difference, estimates the programme effect.`,
       severity: premium > 10 ? "success" : premium > 0 ? "info" : "warning",
     });
   }
@@ -420,7 +420,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
       type: "trend",
       icon: "TrendingUp",
       title: `${lowGapGroup.label}: Untapped GAP Training Opportunity`,
-      body: `Only ${lowGapGroup.gapAdoptPct.toFixed(0)}% of ${lowGapGroup.farmers.length} farmers in ${lowGapGroup.label} practice ≥40% GAP.${withinPremium != null && withinPremium > 10 ? ` Within this group, GAP adopters earn ${withinPremium.toFixed(0)}% more, confirming the training ROI.` : ""} Prioritizing agricultural extension here could lift incomes significantly.`,
+      body: `Only ${lowGapGroup.gapAdoptPct.toFixed(0)}% of ${lowGapGroup.farmers.length} farmers in ${lowGapGroup.label} practice ≥40% GAP.${withinPremium != null && withinPremium > 10 ? ` Within this group, GAP adopters' mean income is ${withinPremium.toFixed(0)}% higher than non-adopters', an unadjusted difference.` : ""} This is where agricultural extension has the most room to grow.`,
       severity: "warning",
     });
   }

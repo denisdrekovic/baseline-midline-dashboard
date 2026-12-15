@@ -240,7 +240,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
         <MethodNote
           summary="Unadjusted group-level comparison of median total net household income (PPP-adjusted USD). Median reduces sensitivity to outlier incomes."
           caveats={[
-            "Groups are not randomly assigned — differences may reflect selection effects, not program impact alone. See Overview tab for DiD estimates.",
+            "Groups are not randomly assigned — differences may reflect selection effects, not program impact alone. The midline report's matched estimates, not these differences, attribute change to the programme.",
           ]}
         />
       </ChartContainer>

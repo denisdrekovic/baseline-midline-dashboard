@@ -1,6 +1,6 @@
 /**
  * Comparative Chat Engine — generates AI-style responses about
- * baseline → midline progress, treatment effects, and impact.
+ * baseline → midline progress, unadjusted differences between rounds, and what they do and do not show.
  *
  * Entirely local (no API calls). Analyses both rounds of data
  * and returns formatted markdown.
@@ -30,7 +30,7 @@ const METHODOLOGY: Record<string, string> = {
   lib: `**Living Income Benchmark (LIB):** Household net income ≥ $4,933.50/year (PPP-adjusted). Counts the percentage of farmers whose total net income (crops + off-farm + livestock) meets or exceeds this threshold.`,
   wei: `**Women's Empowerment Index (WEI):** Composite score (0–10 scale) measuring women's decision-making power across 5 domains: (1) Production decisions, (2) Income control, (3) Asset ownership, (4) Leadership participation, (5) Time autonomy. Each domain scored 0–2; WEI = sum of domain scores. Score ≥6 indicates "empowered."`,
   gap: `**GAP Adoption:** Percentage of farmers implementing ≥40% of Good Agricultural Practices from the program's recommended practices list (soil testing, integrated pest management, crop rotation, optimal seed varieties, post-harvest handling).`,
-  did: `**Difference-in-Differences (DiD):** Causal impact estimated as (Treatment_midline − Treatment_baseline) − (Control_midline − Control_baseline). Positive DiD = treatment effect beyond secular trends. This is an observational estimate; no randomized assignment.`,
+  did: `**Unadjusted difference in differences (DiD):** (Treatment_midline − Treatment_baseline) − (Control_midline − Control_baseline), computed on group means from two survey samples of different composition with no randomized assignment. It describes how the group averages moved; the midline report's matched comparison, not this figure, estimates the programme effect.`,
   income: `**Income Methodology:** Net income = gross revenue − input costs, computed per crop then summed with off-farm and livestock income. All values in USD (PPP-adjusted). Median used as primary central tendency to reduce outlier sensitivity.`,
   productivity: `**Productivity Index:** Normalized score (0–100) based on yield per acre across all cultivated crops, weighted by acreage. Higher = more productive relative to the sample distribution.`,
   resources: `**Resources Index:** Normalized score (0–100) combining farm size, input access (seeds, fertilizer, irrigation), and asset ownership. Higher = better resourced relative to the sample.`,
@@ -242,22 +242,20 @@ function generateTreatmentEffect(bFarmers: Farmer[], mFarmers: Farmer[]): string
     });
   }).join("\n");
 
-  return `**Treatment Effect Analysis (Difference-in-Differences)**
+  return `**Unadjusted Difference in Differences (Baseline → Midline)**
 
-DiD isolates the program impact by subtracting the control group's natural change from each treatment group's change:
+Each row subtracts the Control group's change in the group mean from the treatment group's change:
 
-**Net Effect = (Treatment_midline − Treatment_baseline) − (Control_midline − Control_baseline)**
+**Unadjusted DiD = (Treatment_midline − Treatment_baseline) − (Control_midline − Control_baseline)**
 
-| Metric | Group | Trt Change | Ctrl Change | **DiD Effect** |
-|--------|-------|------------|-------------|----------------|
+| Metric | Group | Trt Change | Ctrl Change | **Unadjusted DiD** |
+|--------|-------|------------|-------------|--------------------|
 ${rows}
 
-**Interpretation:**
-- Positive DiD values indicate the program **caused improvement beyond what would have happened naturally**
-- T-1 generally shows stronger effects than T-2, consistent with higher-intensity treatment
-- The Control group's change represents the **secular trend** (what would have happened without intervention)
-
-**Caution:** These are unadjusted DiD estimates. With non-random assignment, residual selection bias may persist.` + methodologyBlock("did", "lib", "wei", "gap");
+**How to read it:**
+- The figures describe how group averages moved between two survey samples of different composition (the 2024 and 2026 rounds share only part of their households)
+- Group assignment was not random, so differences between groups can reflect who was enrolled as much as what the programme did
+- The midline report's matched comparison, not this table, estimates the programme effect` + methodologyBlock("did", "lib", "wei", "gap");
 }
 
 function generateIncomeAnalysis(bFarmers: Farmer[], mFarmers: Farmer[]): string {
@@ -297,7 +295,7 @@ ${groupRows}
 | Off-Farm Income | ${formatUSD(bOff)} | ${formatUSD(mOff)} | ${pctChg(bOff, mOff)} |
 | Livestock Net | ${formatUSD(bLive)} | ${formatUSD(mLive)} | ${pctChg(bLive, mLive)} |
 
-Treatment groups show **stronger income growth** compared to Control, with crop income as the primary driver. This aligns with the program's focus on agricultural productivity improvement.` + methodologyBlock("income", "lib");
+The tables compare group means and medians across two survey samples of different composition. The midline report's matched comparison, not these differences, estimates the programme effect on income.` + methodologyBlock("income", "lib");
 }
 
 function generateWomenImpact(bFarmers: Farmer[], mFarmers: Farmer[]): string {
@@ -423,7 +421,7 @@ function generateRecommendations(bFarmers: Farmer[], mFarmers: Farmer[]): string
 
   const t1LIBChange = libPct(getGroupFarmers(mFarmers, "T-1")) - libPct(getGroupFarmers(bFarmers, "T-1"));
   const t2LIBChange = libPct(getGroupFarmers(mFarmers, "T-2")) - libPct(getGroupFarmers(bFarmers, "T-2"));
-  if (t1LIBChange > t2LIBChange + 2) findings.push(`T-1 outperforms T-2 by ${(t1LIBChange - t2LIBChange).toFixed(1)}pp on LIB — consider **scaling T-1's approach** to T-2 communities`);
+  if (t1LIBChange > t2LIBChange + 2) findings.push(`T-1's share above LIB moved ${(t1LIBChange - t2LIBChange).toFixed(1)}pp more than T-2's between the two samples — the midline report's **matched estimates** say whether that reflects the programme`);
 
   const bAdopt = gapAdoptPct(bFarmers);
   const mAdopt = gapAdoptPct(mFarmers);
@@ -436,12 +434,11 @@ Based on the baseline → midline data, here are the priority areas:
 ${findings.map((f, i) => `${i + 1}. ${f}`).join("\n\n")}
 
 **For the Mars LIB agenda:**
-- The program is demonstrating measurable impact on living income attainment
-- Treatment intensity matters — T-1's stronger results suggest the higher-touch approach is more effective
-- Scaling the most effective interventions from T-1 to T-2 communities could amplify overall impact
-- Women's empowerment improvements are encouraging but gender-specific gaps remain
+- The figures above are unadjusted differences between two survey samples of different composition
+- Attribution of change to the programme comes from the midline report's matched estimates, not from these differences
+- Gender-specific gaps in LIB attainment and empowerment are visible in both rounds
 
-**Next steps:** Continue monitoring with endline data to confirm sustained treatment effects and assess long-term income trajectory.` + methodologyBlock("lib", "wei", "gap", "did");
+**Next steps:** The endline round adds a third observation for the matched households and lets the matched estimates be updated.` + methodologyBlock("lib", "wei", "gap", "did");
 }
 
 function generateGeneral(q: string, bFarmers: Farmer[], mFarmers: Farmer[]): string {
@@ -458,7 +455,7 @@ function generateGeneral(q: string, bFarmers: Farmer[], mFarmers: Farmer[]): str
 - **Sample:** ${formatNumber(bFarmers.length)} baseline, ${formatNumber(mFarmers.length)} midline farmers
 
 Try asking me about:
-- **"What are the treatment effects?"** — DiD analysis
+- **"What is the difference in differences?"** — unadjusted DiD table with its caveats
 - **"How is LIB progressing?"** — Living income deep dive
 - **"How are women impacted?"** — Gender and empowerment analysis
 - **"Which crops are performing best?"** — Crop-level comparison
@@ -613,7 +610,7 @@ export function generateComparativeInsights(
     detail: `Panel-matched: ${formatNumber(matchedN)} farmers`,
   });
 
-  // 3. Treatment Effect (DiD for LIB)
+  // 3. Unadjusted difference in differences on LIB
   const bT1 = getGroupFarmers(bFarmers, "T-1");
   const mT1 = getGroupFarmers(mFarmers, "T-1");
   const bT2 = getGroupFarmers(bFarmers, "T-2");
@@ -627,15 +624,11 @@ export function generateComparativeInsights(
   const t2DiD = t2LIBChange - ctrlLIBChange;
   const avgDiD = (t1DiD + t2DiD) / 2;
   insights.push({
-    id: "treatment-effect",
-    title: "Treatment Effect (DiD)",
+    id: "unadjusted-did",
+    title: "Unadjusted DiD on LIB",
     category: "Impact",
     categoryIcon: "FlaskConical",
-    description: `T-1 shows ${t1DiD > 0 ? "+" : ""}${t1DiD.toFixed(1)}pp DiD effect on LIB, T-2 shows ${t2DiD > 0 ? "+" : ""}${t2DiD.toFixed(1)}pp. ${
-      avgDiD > 2 ? "The program is demonstrating meaningful causal impact." :
-      avgDiD > 0 ? "Modest positive treatment effects detected." :
-      "Treatment effects are minimal — intervention design may need review."
-    }`,
+    description: `T-1's share above LIB moved ${t1DiD > 0 ? "+" : ""}${t1DiD.toFixed(1)}pp relative to Control between the two samples, T-2's ${t2DiD > 0 ? "+" : ""}${t2DiD.toFixed(1)}pp. These are unadjusted differences in differences; the midline report's matched comparison, not this figure, estimates the programme effect.`,
     baselineValue: `Ctrl: ${ctrlLIBChange > 0 ? "+" : ""}${ctrlLIBChange.toFixed(1)}pp`,
     midlineValue: `T-1: ${t1DiD > 0 ? "+" : ""}${t1DiD.toFixed(1)}pp DiD`,
     change: `Avg ${avgDiD > 0 ? "+" : ""}${avgDiD.toFixed(1)}pp`,

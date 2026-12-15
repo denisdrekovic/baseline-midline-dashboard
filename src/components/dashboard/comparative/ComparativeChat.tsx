@@ -35,7 +35,7 @@ const CONTEXT_QUICK_QUESTIONS: Record<string, QuickQuestion[]> = {
   "dashboard:overview": [
     { icon: TrendingUp, label: "Progress summary", q: "Give me an overview of progress from baseline to midline" },
     { icon: Target, label: "LIB impact", q: "How is the Living Income Benchmark progressing?" },
-    { icon: Sparkles, label: "Treatment effects", q: "What are the treatment effects? Did the program work?" },
+    { icon: Sparkles, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
   ],
   "dashboard:income": [
     { icon: DollarSign, label: "Income changes", q: "How has income changed from baseline to midline?" },
@@ -60,7 +60,7 @@ const CONTEXT_QUICK_QUESTIONS: Record<string, QuickQuestion[]> = {
   segments: [
     { icon: TrendingUp, label: "Group comparison", q: "Compare treatment groups across key metrics" },
     { icon: Target, label: "LIB by group", q: "How does LIB compare across groups?" },
-    { icon: Sparkles, label: "Treatment effects", q: "What are the treatment effects? Did the program work?" },
+    { icon: Sparkles, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
   ],
   farmers: [
     { icon: TrendingUp, label: "Farmer progress", q: "Summarize farmer-level progress from baseline to midline" },
@@ -69,21 +69,21 @@ const CONTEXT_QUICK_QUESTIONS: Record<string, QuickQuestion[]> = {
   ],
   analytics: [
     { icon: TrendingUp, label: "Key findings", q: "What are the key findings from baseline to midline?" },
-    { icon: Target, label: "Treatment effects", q: "What are the treatment effects? Did the program work?" },
+    { icon: Target, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
     { icon: Heart, label: "Recommendations", q: "Give me strategic recommendations" },
   ],
 };
 
 /* ── Context-aware welcome messages ── */
 const WELCOME_MESSAGES: Record<string, string> = {
-  "dashboard:overview": "I can discuss overall baseline \u2192 midline progress, LIB trends, and treatment effects.",
+  "dashboard:overview": "I can discuss overall baseline \u2192 midline progress, LIB trends, and the unadjusted differences between rounds.",
   "dashboard:income": "I can analyse income changes, poverty transitions, and income composition shifts between rounds.",
   "dashboard:crops": "I can explore crop performance, yield changes, expense trends, and practice adoption.",
   "dashboard:women": "I can discuss women's empowerment, WEI scores, female LIB rates, and gender income gaps.",
   "dashboard:sustainability": "I can analyse carbon footprint changes, emission sources, and sustainability trends.",
   segments: "I can compare treatment groups across key metrics and explore segment-level patterns.",
   farmers: "I can summarise farmer-level progress, highlight improvements, and suggest focus areas.",
-  analytics: "I can provide deep analysis of baseline → midline changes, treatment effects, and strategic recommendations.",
+  analytics: "I can provide deep analysis of baseline → midline changes, the unadjusted differences between rounds, and strategic recommendations.",
 };
 
 function getContextKey(page: ChatPage, section?: SectionId | null): string {

@@ -96,7 +96,7 @@ export default function DIDCard({ result }: DIDCardProps) {
         }}
       >
         <span className="text-[10px] font-semibold text-[var(--text-tertiary)]">
-          Net Effect
+          Unadjusted DiD
         </span>
         <div className="flex items-center gap-1.5">
           <span
@@ -112,6 +112,9 @@ export default function DIDCard({ result }: DIDCardProps) {
           )}
         </div>
       </div>
+      <p className="text-[9px] leading-snug text-[var(--text-tertiary)]">
+        Unadjusted difference in differences across two survey samples; the midline report&apos;s matched comparison, not this figure, estimates the programme effect.
+      </p>
     </div>
   );
 }
