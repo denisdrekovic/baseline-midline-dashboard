@@ -161,8 +161,8 @@ export function generateInsights(farmers: Farmer[]): Insight[] {
       insights.push({
         type: "trend",
         icon: "Heart",
-        title: "Empowerment Boosts Income",
-        body: `High women empowerment households earn ${((highAvg / lowAvg - 1) * 100).toFixed(0)}% more.`,
+        title: "Empowerment Score and Income",
+        body: `Households scoring 6 or more of 8 on women's empowerment have a mean net income ${((highAvg / lowAvg - 1) * 100).toFixed(0)}% higher than households scoring below 4, an unadjusted difference.`,
         severity: "success",
       });
     }
@@ -203,7 +203,7 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
   // Only treatment groups for recommendations
   const treatmentFarmers = farmers.filter((f) => f.project !== "Control");
 
-  // ── 1. GAP Adoption as the primary income lever (treatment groups only) ──
+  // ── 1. GAP adopters vs non-adopters (treatment groups only) ──
   const adopters = treatmentFarmers.filter(
     (f) => isHighGAP(f) && f.totalNetIncomeUsd != null
   );
@@ -221,8 +221,8 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "trend",
       icon: "TrendingUp",
-      title: "GAP Adoption Is the Strongest Income Lever",
-      body: `Treatment farmers practicing Good Agricultural Practices (≥40% adoption) earn ${premium.toFixed(0)}% more (${formatMoney(adopterIncome)} vs ${formatMoney(nonAdopterIncome)}/yr).${lowGapGroup && lowGapGroup.gapAdoptPct < 30 ? ` Priority: ${lowGapGroup.label} has only ${lowGapGroup.gapAdoptPct.toFixed(0)}% adoption among ${lowGapGroup.farmers.length} farmers.` : ""}`,
+      title: "GAP Adopters vs Non-Adopters (unadjusted)",
+      body: `Treatment farmers in the 40%+ GAP adoption band have a mean net income ${Math.abs(premium).toFixed(0)}% ${premium >= 0 ? "higher" : "lower"} than other treatment farmers (${formatMoney(adopterIncome)} vs ${formatMoney(nonAdopterIncome)}/yr); the groups also differ in farm size and crop mix.${lowGapGroup && lowGapGroup.gapAdoptPct < 30 ? ` Lowest adoption: ${lowGapGroup.label}, ${lowGapGroup.gapAdoptPct.toFixed(0)}% of ${lowGapGroup.farmers.length} farmers.` : ""}`,
       severity: "warning",
     });
   }
@@ -242,8 +242,8 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "comparison",
       icon: "Users",
-      title: "FPC Membership Effect in Treatment Groups",
-      body: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} (${formatMoney(fpcIncome)} vs ${formatMoney(nonFpcIncome)}/yr). Only ${overallFpcRate.toFixed(0)}% are FPC members — expanding membership could ${diff > 0 ? "replicate this income advantage" : "still provide market access and collective bargaining benefits"}.`,
+      title: "FPC Members vs Non-Members in Treatment Groups",
+      body: `Among treatment farmers, FPC members' mean net income is ${Math.abs(diff).toFixed(0)}% ${diff > 0 ? "higher" : "lower"} than non-members' (${formatMoney(fpcIncome)} vs ${formatMoney(nonFpcIncome)}/yr). ${overallFpcRate.toFixed(0)}% of treatment farmers are members; membership is self-selected, so this is an unadjusted difference.`,
       severity: diff > 15 ? "success" : "info",
     });
   }
@@ -280,12 +280,12 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
       type: "anomaly",
       icon: "AlertTriangle",
       title: "Crop Concentration Risk in Treatment Groups",
-      body: `${treatmentSinglePct.toFixed(0)}% of treatment farmers (${treatmentSingleCrop} of ${treatmentFarmers.length}) depend on ≤1 profitable crop, averaging ${avgCrops.toFixed(1)} crops. Diversification support is critical for resilience against price and climate shocks.`,
+      body: `${treatmentSinglePct.toFixed(0)}% of treatment farmers (${treatmentSingleCrop} of ${treatmentFarmers.length}) had at most one profitable crop in the round; the treatment mean is ${avgCrops.toFixed(1)} profitable crops per household.`,
       severity: "warning",
     });
   }
 
-  // ── 5. Near-LIB transition opportunity (treatment groups only) ──
+  // ── 5. Households nearest the benchmark (treatment groups only) ──
   const nearLIB = treatmentFarmers.filter(
     (f) => f.incomeCategory === "Moderate Poverty to LIB"
   );
@@ -300,8 +300,8 @@ export function generateOverviewInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "highlight",
       icon: "Star",
-      title: "Near-LIB Transition Opportunity",
-      body: `${nearLIB.length} treatment farmers (${((nearLIB.length / treatmentFarmers.length) * 100).toFixed(0)}%) are in the "Moderate Poverty to LIB" band — closest to crossing the Living Income Benchmark. Breakdown: ${groupLabels}. Targeted interventions for this group offer the highest probability of measurable LIB graduation.`,
+      title: "Households Nearest the Benchmark",
+      body: `${nearLIB.length} treatment farmers (${((nearLIB.length / treatmentFarmers.length) * 100).toFixed(0)}%) are in the "Moderate Poverty to LIB" band, the income band nearest the Living Income Benchmark. By group: ${groupLabels}.`,
       severity: "success",
     });
   }
@@ -342,7 +342,7 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     ? (treatmentFarmers.filter(isHighGAP).length / treatmentFarmers.length) * 100
     : 0;
 
-  // ── 1. Which treatment arm needs most support ──
+  // ── 1. Treatment arm with the largest share below LIB ──
   const treatment = [t1, t2].filter(Boolean) as ProjectGroupStats[];
   const neediest = [...treatment].sort((a, b) => b.belowLIBPct - a.belowLIBPct)[0];
   if (neediest && neediest.belowLIBPct > 40) {
@@ -350,8 +350,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "anomaly",
       icon: "AlertTriangle",
-      title: `${neediest.label}: Highest Priority for Intervention`,
-      body: `${neediest.farmers.length} farmers, ${neediest.belowLIBPct.toFixed(0)}% below LIB (${belowCount} households). Avg income ${formatMoney(neediest.avgIncome)}/yr. GAP adoption: ${neediest.gapAdoptPct.toFixed(0)}%, FPC membership: ${neediest.fpcPct.toFixed(0)}%. Focus: ${neediest.gapAdoptPct < overallGAPPct ? "training + GAP expansion" : neediest.fpcPct < 20 ? "FPC enrollment + market linkages" : "income diversification"}.`,
+      title: `${neediest.label}: largest share below LIB`,
+      body: `${neediest.belowLIBPct.toFixed(0)}% of ${neediest.farmers.length} ${neediest.label} farmers (${belowCount} households) are below the Living Income Benchmark, the largest share of the treatment arms. Mean net income ${formatMoney(neediest.avgIncome)}/yr; ${neediest.gapAdoptPct.toFixed(0)}% report the 40%+ GAP adoption band (${overallGAPPct.toFixed(0)}% across treatment arms) and ${neediest.fpcPct.toFixed(0)}% are FPC members.`,
       severity: "warning",
     });
   }
@@ -420,8 +420,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "trend",
       icon: "TrendingUp",
-      title: `${lowGapGroup.label}: Untapped GAP Training Opportunity`,
-      body: `Only ${lowGapGroup.gapAdoptPct.toFixed(0)}% of ${lowGapGroup.farmers.length} farmers in ${lowGapGroup.label} practice ≥40% GAP.${withinPremium != null && withinPremium > 10 ? ` Within this group, GAP adopters' mean income is ${withinPremium.toFixed(0)}% higher than non-adopters', an unadjusted difference.` : ""} This is where agricultural extension has the most room to grow.`,
+      title: `${lowGapGroup.label}: lowest GAP adoption`,
+      body: `${lowGapGroup.gapAdoptPct.toFixed(0)}% of ${lowGapGroup.farmers.length} farmers in ${lowGapGroup.label} report the 40%+ GAP adoption band, against ${overallGAPPct.toFixed(0)}% across the treatment arms.${withinPremium != null && withinPremium > 10 ? ` Within this group, adopters' mean income is ${withinPremium.toFixed(0)}% higher than non-adopters', an unadjusted difference.` : ""}`,
       severity: "warning",
     });
   }
@@ -437,8 +437,8 @@ export function generateProjectGroupInsights(farmers: Farmer[]): Insight[] {
     insights.push({
       type: "comparison",
       icon: "Users",
-      title: `${lowFpcGroup.label}: FPC Enrollment Gap`,
-      body: `Only ${lowFpcGroup.fpcPct.toFixed(0)}% of ${lowFpcGroup.farmers.length} farmers in ${lowFpcGroup.label} are FPC members.${fpcBenefit != null && fpcBenefit > 0 ? ` Members earn ${fpcBenefit.toFixed(0)}% more (${formatMoney(fpcAvg!)} vs ${formatMoney(nonFpcAvg!)}/yr).` : ""} Expanding FPC access could improve collective bargaining and market linkages.`,
+      title: `${lowFpcGroup.label}: lowest FPC membership`,
+      body: `${lowFpcGroup.fpcPct.toFixed(0)}% of ${lowFpcGroup.farmers.length} farmers in ${lowFpcGroup.label} are FPC members, the lowest share of the treatment arms.${fpcBenefit != null && fpcBenefit > 0 ? ` Within this group, members' mean net income is ${fpcBenefit.toFixed(0)}% higher than non-members' (${formatMoney(fpcAvg!)} vs ${formatMoney(nonFpcAvg!)}/yr), an unadjusted difference.` : ""}`,
       severity: fpcBenefit != null && fpcBenefit > 15 ? "success" : "info",
     });
   }

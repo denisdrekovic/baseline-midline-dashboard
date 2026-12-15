@@ -34,7 +34,7 @@ type QuickQuestion = { icon: React.ComponentType<{ size?: number }>; label: stri
 const CONTEXT_QUICK_QUESTIONS: Record<string, QuickQuestion[]> = {
   "dashboard:overview": [
     { icon: TrendingUp, label: "Progress summary", q: "Give me an overview of progress from baseline to midline" },
-    { icon: Target, label: "LIB impact", q: "How is the Living Income Benchmark progressing?" },
+    { icon: Target, label: "LIB between rounds", q: "How is the Living Income Benchmark progressing?" },
     { icon: Sparkles, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
   ],
   "dashboard:income": [
@@ -65,12 +65,12 @@ const CONTEXT_QUICK_QUESTIONS: Record<string, QuickQuestion[]> = {
   farmers: [
     { icon: TrendingUp, label: "Farmer progress", q: "Summarize farmer-level progress from baseline to midline" },
     { icon: Target, label: "Top improvements", q: "Which areas improved the most?" },
-    { icon: Heart, label: "Recommendations", q: "What should we focus on next?" },
+    { icon: Heart, label: "Where the gaps are", q: "Where are the largest gaps at midline?" },
   ],
   analytics: [
     { icon: TrendingUp, label: "Key findings", q: "What are the key findings from baseline to midline?" },
     { icon: Target, label: "Difference in differences", q: "What is the unadjusted difference in differences between rounds?" },
-    { icon: Heart, label: "Recommendations", q: "Give me strategic recommendations" },
+    { icon: Heart, label: "Where the gaps are", q: "Where are the largest gaps at midline?" },
   ],
 };
 
@@ -82,8 +82,8 @@ const WELCOME_MESSAGES: Record<string, string> = {
   "dashboard:women": "I can discuss women's empowerment, WEI scores, female LIB rates, and gender income gaps.",
   "dashboard:sustainability": "I can analyse carbon footprint changes, emission sources, and sustainability trends.",
   segments: "I can compare treatment groups across key metrics and explore segment-level patterns.",
-  farmers: "I can summarise farmer-level progress, highlight improvements, and suggest focus areas.",
-  analytics: "I can provide deep analysis of baseline → midline changes, the unadjusted differences between rounds, and strategic recommendations.",
+  farmers: "I can summarise how the two rounds compare, which measures moved most, and where the gaps are at midline.",
+  analytics: "I can describe the baseline → midline changes, the unadjusted differences between rounds, and where the gaps are at midline.",
 };
 
 function getContextKey(page: ChatPage, section?: SectionId | null): string {
@@ -99,7 +99,7 @@ function getContextLabel(page: ChatPage, section?: SectionId | null): string {
   if (page === "dashboard" && section) return `Dashboard \u00B7 ${labels[section] ?? section}`;
   if (page === "segments") return "Project Groups";
   if (page === "farmers") return "Farmer Explorer";
-  if (page === "analytics") return "AI Analytics";
+  if (page === "analytics") return "AI Insights";
   return "Dashboard";
 }
 
@@ -246,7 +246,7 @@ export default function ComparativeChat({ projectFilter, page, section }: Compar
             : "linear-gradient(180deg, var(--color-brand-light-green, #D4F0E7) 0%, var(--color-brand-light-purple, #E4D5F5) 100%)",
           borderLeft: isOpen ? "none" : "2px solid var(--color-accent, #00A17D)",
         }}
-        title={isOpen ? "Close impact chat" : "Open impact chat"}
+        title={isOpen ? "Close comparison chat" : "Open comparison chat"}
       >
         <div className="relative">
           <Sparkles size={14} style={{ color: isOpen ? "var(--color-accent)" : "var(--color-brand-deep-purple, #2A1055)" }} />
@@ -272,7 +272,7 @@ export default function ComparativeChat({ projectFilter, page, section }: Compar
             color: isOpen ? "var(--text-tertiary)" : "var(--color-brand-deep-purple, #2A1055)",
           }}
         >
-          Impact
+          Comparison
         </span>
       </button>
 
@@ -297,7 +297,7 @@ export default function ComparativeChat({ projectFilter, page, section }: Compar
               <div className="flex items-center gap-2">
                 <Sparkles size={13} className="text-[var(--color-accent)]" />
                 <div>
-                  <span className="text-[11px] font-bold text-[var(--text-primary)]">Impact Analysis</span>
+                  <span className="text-[11px] font-bold text-[var(--text-primary)]">Comparison between rounds</span>
                   <div className="flex items-center gap-1 mt-0.5">
                     <span className="text-[9px] text-[var(--text-tertiary)]">{contextLabel}</span>
                     <span className="text-[var(--text-tertiary)] text-[9px]">&middot;</span>
@@ -402,10 +402,10 @@ export default function ComparativeChat({ projectFilter, page, section }: Compar
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Ask about impact..."
+                  placeholder="Ask about the two rounds..."
                   className="flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--text-tertiary)]"
                   style={{ color: "var(--text-primary)" }}
-                  aria-label="Ask about progress and impact"
+                  aria-label="Ask about the two rounds"
                 />
                 <button
                   onClick={() => handleSend()}

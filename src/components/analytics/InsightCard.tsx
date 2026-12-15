@@ -11,10 +11,10 @@ import {
   Wheat,
   Heart,
   Leaf,
-  AlertTriangle,
+  GraduationCap,
   Users,
 } from "lucide-react";
-import type { ComparativeInsight, InsightSignificance, InsightDirection } from "@/lib/utils/comparativeChatEngine";
+import type { ComparativeInsight, InsightDirection } from "@/lib/utils/comparativeChatEngine";
 
 /* ── Icon mapping ── */
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number; style?: React.CSSProperties }>> = {
@@ -24,7 +24,8 @@ const ICON_MAP: Record<string, React.ComponentType<{ size?: number; style?: Reac
   Wheat,
   Heart,
   Leaf,
-  AlertTriangle,
+  GraduationCap,
+  TrendingUp,
   Users,
 };
 
@@ -32,19 +33,11 @@ const ICON_MAP: Record<string, React.ComponentType<{ size?: number; style?: Reac
 const CATEGORY_COLOR: Record<string, string> = {
   Income: "var(--color-accent)",
   "Living Income": "#007BFF",
-  Impact: "#6F42C1",
   Crops: "#FB8500",
   Gender: "#E91E8F",
   Practices: "#0DCAF0",
-  Risk: "var(--color-negative)",
+  Training: "#6F42C1",
   Cooperatives: "var(--color-brand-gold)",
-};
-
-/* ── Significance badges ── */
-const SIG_CONFIG: Record<InsightSignificance, { bg: string; text: string; label: string }> = {
-  high: { bg: "rgba(0,161,125,0.12)", text: "var(--color-accent)", label: "High confidence" },
-  moderate: { bg: "rgba(255,183,3,0.12)", text: "var(--color-brand-gold)", label: "Moderate" },
-  low: { bg: "rgba(239,68,68,0.12)", text: "var(--color-negative)", label: "Low sample" },
 };
 
 /* ── Direction icons ── */
@@ -71,7 +64,7 @@ export default function InsightCard({
 }) {
   const Icon = ICON_MAP[insight.categoryIcon] ?? Target;
   const color = CATEGORY_COLOR[insight.category] ?? "var(--color-accent)";
-  const sig = SIG_CONFIG[insight.significance];
+  const [leftLabel, rightLabel] = insight.valueLabels ?? ["Baseline 2024", "Midline 2026"];
 
   return (
     <motion.div
@@ -80,38 +73,27 @@ export default function InsightCard({
       transition={{ delay: index * 0.06, duration: 0.4 }}
     >
       <div className="brand-card brand-card-hover h-full p-5 flex flex-col">
-        {/* Header row: icon + title + significance badge */}
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: `${color}18` }}
-            >
-              <Icon size={17} style={{ color }} />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                {insight.title}
-              </h4>
-              <span className="text-[10px] text-[var(--text-tertiary)]">
-                {insight.category}
-              </span>
-            </div>
-          </div>
-          <span
-            className="text-[9px] font-semibold px-2 py-0.5 rounded-full shrink-0 ml-2"
-            style={{ background: sig.bg, color: sig.text }}
+        <div className="flex items-center gap-2.5 mb-3">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: `${color}18` }}
           >
-            {sig.label}
-          </span>
+            <Icon size={17} style={{ color }} />
+          </div>
+          <div>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+              {insight.title}
+            </h4>
+            <span className="text-[10px] text-[var(--text-tertiary)]">
+              {insight.category}
+            </span>
+          </div>
         </div>
 
-        {/* Description */}
         <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-4 flex-1">
           {insight.description}
         </p>
 
-        {/* Baseline → Midline values with change badge */}
         <div
           className="rounded-xl px-4 py-3"
           style={{
@@ -126,7 +108,7 @@ export default function InsightCard({
                 className="text-[9px] font-semibold uppercase tracking-wider mb-0.5"
                 style={{ color: "var(--color-baseline)" }}
               >
-                Baseline
+                {leftLabel}
               </div>
               <div
                 className="text-sm font-bold font-mono"
@@ -136,11 +118,10 @@ export default function InsightCard({
               </div>
             </div>
 
-            {/* Change badge */}
             <div className="flex flex-col items-center gap-0.5 px-2">
               <DirectionIcon direction={insight.direction} />
               <span
-                className="text-[11px] font-bold font-mono"
+                className="text-[11px] font-bold font-mono whitespace-nowrap"
                 style={{ color: changeColor(insight.direction) }}
               >
                 {insight.change}
@@ -152,7 +133,7 @@ export default function InsightCard({
                 className="text-[9px] font-semibold uppercase tracking-wider mb-0.5"
                 style={{ color: "var(--color-midline)" }}
               >
-                Midline
+                {rightLabel}
               </div>
               <div
                 className="text-sm font-bold font-mono"
@@ -164,7 +145,6 @@ export default function InsightCard({
           </div>
         </div>
 
-        {/* Footer: sample size + detail */}
         <div className="flex items-center justify-between mt-2.5">
           <span className="text-[10px] text-[var(--text-tertiary)]">
             n = {insight.sampleSize.toLocaleString()}

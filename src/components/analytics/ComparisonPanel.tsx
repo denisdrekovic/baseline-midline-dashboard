@@ -20,7 +20,7 @@ import {
   PanelLeftOpen,
   Award,
   AlertTriangle,
-  Lightbulb,
+  ListChecks,
   ArrowLeftRight,
   Sparkles,
   GitCompare,
@@ -99,7 +99,7 @@ const INSIGHT_ICONS: Record<string, React.ElementType> = {
   winner: Award,
   delta: ArrowLeftRight,
   risk: AlertTriangle,
-  recommendation: Lightbulb,
+  assumption: ListChecks,
 };
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -271,7 +271,7 @@ function ComparisonScenarioRow({
 // ─── Insight Card ─────────────────────────────────────────────────────────────
 
 function InsightCard({ insight }: { insight: ComparisonInsight }) {
-  const Icon = INSIGHT_ICONS[insight.category] || Lightbulb;
+  const Icon = INSIGHT_ICONS[insight.category] || ListChecks;
   const accentColor = SEVERITY_COLORS[insight.severity] || "var(--text-tertiary)";
 
   return (
@@ -299,7 +299,7 @@ function InsightsPanel({ insights }: { insights: ComparisonInsights | null }) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <Sparkles size={20} className="text-[var(--text-tertiary)] mb-2" />
-        <p className="text-[11px] text-[var(--text-tertiary)]">Run a comparison to see AI insights.</p>
+        <p className="text-[11px] text-[var(--text-tertiary)]">Run a comparison to see the scenario summary.</p>
       </div>
     );
   }
@@ -311,38 +311,38 @@ function InsightsPanel({ insights }: { insights: ComparisonInsights | null }) {
         <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">{insights.summary}</p>
       </div>
 
-      {/* Best Performer */}
+      {/* Highest share above LIB */}
       <div>
-        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Best Performer</p>
-        <InsightCard insight={insights.bestPerformer} />
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Highest share above LIB</p>
+        <InsightCard insight={insights.highestShare} />
       </div>
 
       {/* Key Deltas */}
       {insights.keyDeltas.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Key Changes</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Largest differences from BAU</p>
           <div className="space-y-1.5">
             {insights.keyDeltas.map((d) => <InsightCard key={d.id} insight={d} />)}
           </div>
         </div>
       )}
 
-      {/* Risk Factors */}
+      {/* Points to note */}
       {insights.riskFactors.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Risk Factors</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Points to note</p>
           <div className="space-y-1.5">
             {insights.riskFactors.map((r) => <InsightCard key={r.id} insight={r} />)}
           </div>
         </div>
       )}
 
-      {/* Recommendations */}
-      {insights.recommendations.length > 0 && (
+      {/* Scenario assumptions */}
+      {insights.assumptions.length > 0 && (
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Recommendations</p>
+          <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1.5">Scenario assumptions</p>
           <div className="space-y-1.5">
-            {insights.recommendations.map((r) => <InsightCard key={r.id} insight={r} />)}
+            {insights.assumptions.map((r) => <InsightCard key={r.id} insight={r} />)}
           </div>
         </div>
       )}
@@ -700,7 +700,7 @@ export default function ComparisonPanel({
                       <span className="relative z-10 flex items-center justify-center gap-1">
                         {tab === "select" ? "Select" : (
                           <>
-                            <Sparkles size={9} /> AI Insights
+                            <Sparkles size={9} /> Summary
                             {hasRun && comparisonInsights && (
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)] animate-pulse" />
                             )}
@@ -858,7 +858,7 @@ export default function ComparisonPanel({
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
                     <span className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0" style={{ background: "rgba(0,161,125,0.15)", color: "var(--color-accent)" }}>3</span>
-                    See charts, AI insights, and export the comparison
+                    See charts, the scenario summary, and export the comparison
                   </div>
                 </div>
                 <p className="text-[10px] text-[var(--text-tertiary)] pt-1">
@@ -886,7 +886,7 @@ export default function ComparisonPanel({
                 {/* Chart 1: % Households Above LIB */}
                 <div className="brand-card p-3 rounded-xl">
                   <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-2">
-                    % Households Above LIB ({modelYears[0]}\u2013{modelYears[modelYears.length - 1]})
+                    % Households Above LIB ({chartYears[0]}\u2013{chartYears[chartYears.length - 1]})
                   </h4>
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart data={pctAboveLIBAnimated}>
@@ -1049,7 +1049,7 @@ export default function ComparisonPanel({
                         { label: "Total Farmers", fmt: (r: YearlyResult) => formatNumber(r.totalFarmers), val: (r: YearlyResult) => r.totalFarmers },
                         { label: "% Above LIB", fmt: (r: YearlyResult) => formatPercent(r.totalPctAboveLIB), val: (r: YearlyResult) => r.totalPctAboveLIB },
                         { label: "# Above LIB", fmt: (r: YearlyResult) => formatNumber(r.totalAboveLIB), val: (r: YearlyResult) => r.totalAboveLIB },
-                        { label: "Moved Above LIB", fmt: (r: YearlyResult) => `+${formatNumber(r.totalMovedAboveLIB)}`, val: (r: YearlyResult) => r.totalMovedAboveLIB },
+                        { label: `Moved Above LIB since ${anchorYear}`, fmt: (r: YearlyResult) => `+${formatNumber(r.totalMovedAboveLIB)}`, val: (r: YearlyResult) => r.totalMovedAboveLIB },
                         { label: "Avg Income", fmt: (r: YearlyResult) => formatUSD(r.totalAvgIncome), val: (r: YearlyResult) => r.totalAvgIncome },
                         { label: "Avg LIB Gap", fmt: (r: YearlyResult) => formatUSD(r.totalAvgLIBGap), val: (r: YearlyResult) => r.totalAvgLIBGap },
                         { label: "T1 % Above LIB", fmt: (r: YearlyResult) => formatPercent(r.t1PctAboveLIB), val: (r: YearlyResult) => r.t1PctAboveLIB },

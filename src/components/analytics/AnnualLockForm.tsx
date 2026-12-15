@@ -3,13 +3,18 @@
 import { useMemo, useState } from "react";
 import { Lock, Calculator, Download, AlertCircle, Check, RotateCcw, Percent, Users, TrendingUp, Layers, Activity, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import {
+  anchorHasCpi,
+  anchorStudyYear,
   buildAnnualLock,
+  canLockYear,
   computeAnnualLock,
+  selectAnchorForYear,
 } from "@/lib/utils/libAnnualLock";
 import { BASELINE_YEAR, TARGET_YEAR } from "@/lib/utils/libScenarioEngine";
 import {
   downloadJson,
   readCurrentAnchor,
+  readDefaultAnchorsFile,
   readLatestLock,
   readLockForYear,
   readLocks,
@@ -38,6 +43,9 @@ const FIRST_RUN_DEFAULTS: AnnualLockInputs = {
   programPopulations: { t1Full: 0, t2Full: 0 },
 };
 
+function monthLabel(m: number) {
+  return ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m] ?? `M${m}`;
+}
 function pctToDisplay(v: number) {
   return (v * 100).toFixed(2);
 }
@@ -67,7 +75,14 @@ export default function AnnualLockForm({
   onLocked?: (lock: AnnualLock) => void;
   refreshKey?: number;
 }) {
-  const anchor = useMemo(() => readCurrentAnchor(), [refreshKey]);
+  // An anchor the user replaced on the setup page governs every year; otherwise the
+  // latest study on or before the locked year does (2022 study before 2026, LIB study 2026 from then on).
+  const overrideAnchor = useMemo(() => {
+    const current = readCurrentAnchor();
+    const file = readDefaultAnchorsFile();
+    const fileCurrent = file.anchors.find((a) => a.id === file.currentAnchorId);
+    return JSON.stringify(current) === JSON.stringify(fileCurrent) ? undefined : current;
+  }, [refreshKey]);
 
   const startingInputs = useMemo<AnnualLockInputs>(() => {
     const targetYear = initialYear ?? (() => {
@@ -104,11 +119,19 @@ export default function AnnualLockForm({
 
   const isLocked = Boolean(existingLock) && !justLocked;
 
+  const anchor = useMemo(
+    () => overrideAnchor ?? selectAnchorForYear(readDefaultAnchorsFile(), inputs.lockedYear),
+    [overrideAnchor, inputs.lockedYear],
+  );
+  const ownYear = inputs.lockedYear === anchorStudyYear(anchor);
+
   const computed = useMemo(() => computeAnnualLock(anchor, inputs), [anchor, inputs]);
 
   const validationErrors = useMemo(() => {
     const errs: string[] = [];
-    if (!Number.isFinite(inputs.referenceCpi) || inputs.referenceCpi <= 0) {
+    if (!canLockYear(anchor, inputs.lockedYear)) {
+      errs.push(`${anchor.studyLabel} has no CPI recorded, so ${inputs.lockedYear} cannot be inflated from it; add the ${monthLabel(anchor.referenceMonth)} ${anchorStudyYear(anchor)} India CPI to benchmark-anchors.json first.`);
+    } else if (!ownYear && (!Number.isFinite(inputs.referenceCpi) || inputs.referenceCpi <= 0)) {
       errs.push("Reference CPI must be greater than 0.");
     }
     const { t1Full, t2Full } = inputs.programPopulations;
@@ -119,7 +142,7 @@ export default function AnnualLockForm({
       errs.push("Refresh Year is out of range.");
     }
     return errs;
-  }, [inputs]);
+  }, [inputs, anchor, ownYear]);
 
   const canPreview = validationErrors.length === 0;
 
@@ -182,7 +205,8 @@ export default function AnnualLockForm({
               Annual Lock
             </h2>
             <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              Anchored to {anchor.studyLabel} · {fmtUsd(anchor.anchorLibUsd)} / {fmtInr(anchor.anchorLibInr)} · CPI {anchor.anchorCpi}
+              Anchored to {anchor.studyLabel} · {fmtUsd(anchor.anchorLibUsd)} / {fmtInr(anchor.anchorLibInr)} · {anchorHasCpi(anchor) ? `CPI ${anchor.anchorCpi}` : `${monthLabel(anchor.referenceMonth)} ${anchorStudyYear(anchor)} prices, CPI not recorded`}
+              {ownYear ? ` · ${inputs.lockedYear} takes the study's own figure` : ""}
             </p>
           </div>
         </div>
@@ -212,11 +236,11 @@ export default function AnnualLockForm({
           }}
         />
         <Field
-          label={`Reference CPI · Aug ${inputs.lockedYear}, India`}
+          label={`Reference CPI · ${monthLabel(anchor.referenceMonth)} ${inputs.lockedYear}, India${ownYear ? " (not used: study year)" : ""}`}
           unit="index"
           value={inputs.referenceCpi}
           step={0.1}
-          locked={isLocked}
+          locked={isLocked || ownYear}
           onChange={(v) => setInputs((p) => ({ ...p, referenceCpi: v }))}
         />
       </div>

@@ -6,8 +6,7 @@
  * and projects forward from the most recent reported KPI year.
  *
  * Key features:
- * - Supply shed KPI: numerator (≥LIB) / denominator (total supply shed) with
- *   toggleable extrapolation rates (30%, 50%, 80%)
+ * - Supply shed KPI: numerator (≥LIB) / denominator (total supply shed)
  * - Reported vs projected years — backward-facing KPIs from actual data,
  *   forward-facing from scenario levers
  * - Component-based LIB inflation (CPI, fertilizer index, energy index)
@@ -21,13 +20,20 @@
 
 import type { Farmer } from "../data/types";
 import type { ComparisonInsights } from "./comparisonInsights";
+import { ROUNDS, getRoundDef } from "../data/round-config";
 import { mean, median } from "./statistics";
 import { formatMoney } from "./formatters";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-/** Living Income Benchmark (household annual USD) - 2024 baseline (fallback when no lock exists) */
-export const LIB_2024 = 4933.5;
+/** The benchmark a survey round was measured against (six-person household, USD/yr), by survey year */
+export function roundLibForYear(year: number): number | undefined {
+  return ROUNDS.find((r) => r.surveyYear === year)?.libUsd;
+}
+
+/** Living Income Benchmark (household annual USD) of the 2024 baseline round, from round-config
+ *  (fallback when neither a lock nor a round benchmark governs the LIB) */
+export const LIB_2024 = getRoundDef("baseline")?.libUsd ?? 0;
 
 /** Locked LIB anchor: when present, LIB for any year is computed by inflating/deflating
  *  from this year's locked value rather than from LIB_2024 / BASELINE_YEAR.
@@ -165,30 +171,22 @@ export const PROGRAM_T1_FARMERS = 23_875;
 /** Default total supply shed population estimate */
 export const DEFAULT_SUPPLY_SHED_POPULATION = 50_000;
 
-/** Extrapolation rate options — what fraction of the supply shed the
- *  measured program+control data credibly represents */
-export const EXTRAPOLATION_RATES = [0.3, 0.5, 0.8] as const;
-export type ExtrapolationRate = (typeof EXTRAPOLATION_RATES)[number];
-export const DEFAULT_EXTRAPOLATION_RATE: ExtrapolationRate = 0.5;
-
-/** Where the four population figures above come from. Shown on every KPI tile
- *  that divides by them and in the methodology panel; the values stay as given. */
+/** Where the three population figures above come from. Shown on every KPI tile
+ *  that divides by them and in the methodology panel; the values stay as given.
+ *  Non-surveyed, non-programme households are read as the Control sample. */
 export const POPULATION_SOURCES =
-  "Programme figures as given to the dashboard team in June 2026: 23,875 T-1 farmers enrolled, 10,000 T-2 ceiling, 50,000-household supply shed, 50% extrapolation to non-surveyed households; to be confirmed by Tanager and Mars";
+  "Programme figures as given to the dashboard team in June 2026: 23,875 T-1 farmers enrolled, 10,000 T-2 ceiling, 50,000-household supply shed; to be confirmed by Tanager and Mars. Non-programme households are assumed to match the Control sample";
 
-/** Default T2 yearly intake for the standard 6-year horizon */
-export const DEFAULT_T2_INTAKE: Record<number, number> = {
-  2025: 2000,
-  2026: 2000,
-  2027: 2000,
-  2028: 2000,
-  2029: 1000,
-  2030: 1000,
-};
+/** Standard T2 intake for the 6-year horizon, by year after the anchor (sums to MAX_T2_FARMERS) */
+const STANDARD_T2_INTAKE = [2000, 2000, 2000, 2000, 1000, 1000];
 
-/** Generate default T2 intake for a given number of projection years.
- *  Distributes MAX_T2_FARMERS evenly, with remainder in early years. */
+/** Generate default T2 intake for a given number of projection years: the standard
+ *  schedule on a 6-year horizon, otherwise MAX_T2_FARMERS spread evenly with the
+ *  remainder in early years. Build and Compare modes share this schedule. */
 export function generateDefaultT2Intake(projectionYears: number, anchorYear: number = BASELINE_YEAR): Record<number, number> {
+  if (projectionYears === STANDARD_T2_INTAKE.length) {
+    return Object.fromEntries(STANDARD_T2_INTAKE.map((n, i) => [anchorYear + i + 1, n]));
+  }
   const count = Math.max(1, projectionYears);
   const base = Math.floor(MAX_T2_FARMERS / count);
   let rem = MAX_T2_FARMERS - base * count;
@@ -281,8 +279,6 @@ export interface LIBScenarioParams {
   leverMode: LeverMode;
   /** Supply shed total estimated population (KPI denominator) */
   supplyShEdPopulation: number;
-  /** Extrapolation rate: what fraction of the supply shed the data represents */
-  extrapolationRate: ExtrapolationRate;
   /** Per-year inflation index overrides (CPI, fertilizer, energy) */
   yearlyIndices?: YearlyIndexRates;
   /** Per-crop tenure improvement ramps for T2 (overrides default curve) */
@@ -322,8 +318,8 @@ export interface YearlyResult {
   t1MedianIncome: number;
   t1AvgLIBGap: number;          // among below-LIB farmers
   t1MedianLIBGap: number;       // among below-LIB farmers
-  t1MedianIncomeIncrease: number; // median income gain since joining (2024 for T1)
-  t1MovedAboveLIB: number;      // only real transitions, not new entrants
+  t1MedianIncomeIncrease: number; // median income gain since the anchor year
+  t1MovedAboveLIB: number;      // below LIB in the anchor year, above in this year (cumulative)
   // Legacy results
   legacyTotalFarmers: number;
   legacyAboveLIB: number;
@@ -338,7 +334,7 @@ export interface YearlyResult {
   t2AvgLIBGap: number;
   t2MedianLIBGap: number;
   t2MedianIncomeIncrease: number; // median income gain since each cohort's join year
-  t2MovedAboveLIB: number;
+  t2MovedAboveLIB: number;      // below LIB when the cohort joined, above in this year (cumulative)
   // Non-program / supply shed results
   nonProgramTotalFarmers: number;
   nonProgramAboveLIB: number;
@@ -352,7 +348,7 @@ export interface YearlyResult {
   totalAboveLIB: number;
   totalPctAboveLIB: number;
   totalAvgIncome: number;
-  totalMovedAboveLIB: number;
+  totalMovedAboveLIB: number;   // T1 + T2 households moved above since the anchor year
   totalAvgLIBGap: number;
   // Supply shed KPI (all populations including non-program)
   supplyShEdKPI: number;        // % of total supply shed at or above LIB
@@ -398,7 +394,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Crop Yield",
     elasticity: "1.7–2.4 (per crop)",
     maxEffect: "+171% to +240% crop net at +100%",
-    mechanism: "Revenue scales with yield; costs held separate. Applied only to farmers who actually grow each crop. Net elasticity > 1 because each crop's costs (42–58% of revenue, from the baseline survey) are fixed when yield changes.",
+    mechanism: "Revenue scales with yield; costs held separate. Applied only to farmers who actually grow each crop. Net elasticity > 1 because each crop's costs (42–58% of revenue, from the 2024 baseline crop files) are fixed when yield changes.",
     source: "Farmer-level baseline survey",
     sourceUrl: null,
   },
@@ -414,7 +410,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Cost of Production",
     elasticity: "-0.7 to -1.4 (per crop)",
     maxEffect: "Scales with each crop's cost share",
-    mechanism: "Per-crop cost ratios derived from the baseline crop data (cost/revenue = 1 − net income/income): mint 52%, rice 58%, potato 42%, wheat 51%, mustard 54%. A c% cost change adjusts that crop's production costs; net income = revenue − costs.",
+    mechanism: "Per-crop cost ratios from the 2024 baseline crop files (cost/revenue = 1 − net income/income), pooled across groups and applied to the anchor round's crop incomes: mint 52%, rice 58%, potato 42%, wheat 51%, mustard 54%. A c% cost change adjusts that crop's production costs; net income = revenue − costs.",
     source: "Farmer-level baseline survey (crop files)",
     sourceUrl: null,
   },
@@ -422,7 +418,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Acreage Change",
     elasticity: "1.0 (on net income)",
     maxEffect: "+100% crop net at +100%",
-    mechanism: "Expanding cultivated area increases both revenue and costs proportionally. Rabi crops compete for the same land: wheat has no intervention levers and absorbs the land balance when potato or mustard acreage changes (baseline Rabi shares: potato 40%, wheat 36%, mustard 24%).",
+    mechanism: "Expanding cultivated area increases both revenue and costs proportionally. Rabi crops compete for the same land: wheat has no intervention levers and absorbs the land balance when potato or mustard acreage changes (Rabi shares from the 2024 baseline crop files: potato 40%, wheat 36%, mustard 24%).",
     source: "Otsuka & Place (2001)",
     sourceUrl: "https://doi.org/10.1016/S0305-750X(01)00012-4",
   },
@@ -438,7 +434,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Population Scaling",
     elasticity: "N/A (scaling)",
     maxEffect: `${PROGRAM_T1_FARMERS.toLocaleString()} T1 (fixed total)`,
-    mechanism: `Baseline survey data (~1,068 T1, ~220 T2 farmers) is treated as a representative sample. The T1 program totals ${PROGRAM_T1_FARMERS.toLocaleString()} farmers (fixed anchor); the offboarding plan moves farmers from active T1 to Legacy status within that total. Both statuses use the T1 survey distribution. T2 farmers are added incrementally using the T2 survey distribution.`,
+    mechanism: `The anchor round's survey sample is treated as representative of each group. The T1 program totals ${PROGRAM_T1_FARMERS.toLocaleString()} farmers (fixed anchor); the offboarding plan moves farmers from active T1 to Legacy status within that total. Both statuses use the T1 survey distribution. T2 farmers are added incrementally using the T2 survey distribution.`,
     source: "Shubh Samriddhi program design",
     sourceUrl: null,
   },
@@ -446,15 +442,15 @@ export const LIB_METHODOLOGY: {
     parameter: "T2 Cohort Intake",
     elasticity: "N/A (population)",
     maxEffect: "Up to 10,000 new farmers",
-    mechanism: "T2 farmers join in yearly cohorts. Each cohort starts its own tenure clock. Income projected using T2 baseline survey distribution resampled to cohort size and scaled by tenure curve.",
+    mechanism: "T2 farmers join in yearly cohorts. Each cohort starts its own tenure clock. Each cohort is the anchor round's T2 survey distribution weighted to the cohort size (so a cohort with no lever effects reproduces the survey's share above LIB) and scaled by the tenure curve.",
     source: "Shubh Samriddhi program",
     sourceUrl: null,
   },
   {
     parameter: "LIB Benchmark",
     elasticity: "N/A (target line)",
-    maxEffect: `${formatMoney(LIB_2024)} → ~${formatMoney(LIB_2024 * Math.pow(1 + LIB_INFLATION_RATE, 6))}`,
-    mechanism: `Baseline LIB (2024): ${formatMoney(LIB_2024)}. Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year), matching the Annual Lock basis per Mars KPI guidance. The figure is for a six-person household and each household is tested against it scaled to its own size, the same rule as the survey files' Above LIB flag. Rising benchmark makes the target harder each year.`,
+    maxEffect: "Anchor round's benchmark, inflated by CPI",
+    mechanism: `Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year) from the anchor round's own benchmark, matching the Annual Lock basis per Mars KPI guidance. The figure is for a six-person household and each household is tested against it scaled to its own size, the same rule as the survey files' Above LIB flag. Rising benchmark makes the target harder each year.`,
     source: "India CPI (Mars KPI guidance)",
     sourceUrl: null,
   },
@@ -462,7 +458,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Other On-Farm Income",
     elasticity: "1.0 (direct)",
     maxEffect: "±100% at max",
-    mechanism: "Applied as a simple percentage change to each farmer's baseline other on-farm income, including livestock (there are no livestock-specific interventions), scaled by tenure.",
+    mechanism: "Applied as a simple percentage change to each farmer's anchor-round other on-farm income, including livestock (there are no livestock-specific interventions), scaled by tenure.",
     source: "Baseline survey decomposition",
     sourceUrl: null,
   },
@@ -470,7 +466,7 @@ export const LIB_METHODOLOGY: {
     parameter: "Off-Farm Income",
     elasticity: "1.0 (direct)",
     maxEffect: "±100% at max",
-    mechanism: "Applied to wages, remittances, and non-agricultural income. Off-farm is ~4% of T1 income on average, but >10% for 29% of T1 farmers and >20% for 23%. Scaled by tenure for T2.",
+    mechanism: "Applied to each farmer's anchor-round off-farm net income (wages, remittances, non-agricultural activities). Scaled by tenure for T2.",
     source: "Baseline survey decomposition",
     sourceUrl: null,
   },
@@ -478,34 +474,70 @@ export const LIB_METHODOLOGY: {
     parameter: "Legacy Farmers",
     elasticity: "N/A (inflation only)",
     maxEffect: `${(LIB_INFLATION_RATE * 100).toFixed(1)}% annual growth`,
-    mechanism: `T1 farmers moved to Legacy status by the offboarding plan (enabled via the Include T1 Legacy toggle). Income inflates at ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year matching the LIB rate — no program lever effects applied. Uses T1 baseline survey distribution (not Control), since Legacy farmers had prior program support.`,
+    mechanism: `T1 farmers moved to Legacy status by the offboarding plan (enabled via the Include T1 Legacy toggle). Income inflates at ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year matching the LIB rate — no program lever effects applied. Uses the T1 survey distribution (not Control), since Legacy farmers had prior program support.`,
     source: "Shubh Samriddhi program design",
     sourceUrl: null,
   },
 ];
 
-/** The survey round a projection starts from, for the methodology panel's source column. */
+/** The survey round a projection starts from, for the methodology panel. */
 export interface MethodologyAnchor {
+  roundId: string;
   label: string;
   surveyYear: number;
   households: number;
+  /** Six-person benchmark the round was measured against (USD) */
+  libUsd: number;
   libSource: string;
+  /** Where the round's records come from */
+  source: string;
+  /** Surveyed households by group in the anchor round */
+  groups: { t1: number; t2: number; control: number };
+  /** Share of each group above its size-scaled benchmark in the anchor round (%) */
+  pctAbove: { t1: number; t2: number; control: number };
+  projectionYears: number;
 }
 
-/** LIB_METHODOLOGY with the survey-derived source lines naming the anchor round
- *  and its benchmark source instead of the generic baseline wording. */
+/** One sentence on how the anchor round's groups compare on the share above LIB. */
+export function compositionSentence(a: MethodologyAnchor): string {
+  const pct = (v: number) => `${v.toFixed(1)}%`;
+  const { t1, t2, control } = a.pctAbove;
+  const figures = `${pct(t2)} T-2 vs ${pct(t1)} T-1 vs ${pct(control)} Control above LIB in the ${a.label} ${a.surveyYear} survey`;
+  return t2 > Math.max(t1, control)
+    ? `The T-2 survey sample is substantially better-off than T-1 or Control (${figures}). Enrolling T-2 cohorts therefore raises the Supply Shed KPI even with no income gains, so year-over-year KPI movement reflects enrollment composition as well as income change.`
+    : `The groups differ in their share above LIB (${figures}), so year-over-year KPI movement reflects enrollment composition as well as income change.`;
+}
+
+/** LIB_METHODOLOGY with the survey-derived rows naming the anchor round, its
+ *  sample sizes and its benchmark instead of the generic baseline wording. */
 export function libMethodologyForAnchor(anchor: MethodologyAnchor): typeof LIB_METHODOLOGY {
-  const survey = `Farmer-level ${anchor.label.toLowerCase()} survey ${anchor.surveyYear} (${anchor.households.toLocaleString()} households)`;
+  const survey = `Farmer-level ${anchor.label.toLowerCase()} survey ${anchor.surveyYear} (${anchor.source})`;
+  const money = (usd: number) => formatMoney(usd, anchor.roundId);
+  const libEnd = anchor.libUsd * Math.pow(1 + LIB_INFLATION_RATE, anchor.projectionYears);
   return LIB_METHODOLOGY.map((row) => {
+    if (row.parameter === "Population Scaling") {
+      const g = anchor.groups;
+      return {
+        ...row,
+        mechanism: `${anchor.label} ${anchor.surveyYear} survey data (${g.t1.toLocaleString()} T-1, ${g.t2.toLocaleString()} T-2, ${g.control.toLocaleString()} Control households) is treated as a representative sample of each group. ${row.mechanism.replace("The anchor round's survey sample is treated as representative of each group. ", "")}`,
+        source: `${row.source}; ${POPULATION_SOURCES}`,
+      };
+    }
+    if (row.parameter === "LIB Benchmark") {
+      return {
+        ...row,
+        maxEffect: `${money(anchor.libUsd)} (${anchor.surveyYear}) → ~${money(libEnd)} (${anchor.surveyYear + anchor.projectionYears})`,
+        mechanism: `${anchor.label} ${anchor.surveyYear} benchmark: ${money(anchor.libUsd)} for six. ${row.mechanism}`,
+        source: `${anchor.libSource}; inflated by India CPI (Mars KPI guidance)`,
+      };
+    }
     switch (row.source) {
       case "Farmer-level baseline survey":
         return { ...row, source: `${survey}; benchmark: ${anchor.libSource}` };
       case "Farmer-level baseline survey (crop files)":
-        return { ...row, source: `${survey}, crop files` };
+        return { ...row, source: `${survey}; cost ratios from the 2024 baseline crop files` };
       case "Baseline survey decomposition":
         return { ...row, source: `${survey}, income decomposition` };
-      case "India CPI (Mars KPI guidance)":
-        return { ...row, source: `${anchor.libSource}; inflated by India CPI (Mars KPI guidance)` };
       case "Shubh Samriddhi program design":
       case "Shubh Samriddhi program":
         return { ...row, source: `${row.source}; ${POPULATION_SOURCES}` };
@@ -563,10 +595,31 @@ function extractBaseline(farmer: Farmer): FarmerBaseline | null {
   };
 }
 
+// ─── Weighted statistics (T2 cohorts carry a weight per survey household) ─────
+
+function weightedMean(values: number[], weights: number[]): number {
+  let sum = 0, w = 0;
+  for (let i = 0; i < values.length; i++) { sum += values[i] * weights[i]; w += weights[i]; }
+  return w > 0 ? sum / w : 0;
+}
+
+function weightedMedian(values: number[], weights: number[]): number {
+  if (values.length === 0) return 0;
+  const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
+  const half = weights.reduce((a, b) => a + b, 0) / 2;
+  let acc = 0;
+  for (const i of order) {
+    acc += weights[i];
+    if (acc >= half) return values[i];
+  }
+  return values[order[order.length - 1]];
+}
+
 // ─── Core Engine ──────────────────────────────────────────────────────────────
 
 /**
- * Get the LIB benchmark for a given year, inflated from the 2024 base.
+ * Get the LIB benchmark for a given year, inflated from the locked anchor or,
+ * without one, from the 2024 baseline round's own benchmark.
  * Uses component-based inflation (CPI + fertilizer + energy) when per-year indices provided,
  * otherwise falls back to the compound default rates.
  */
@@ -576,7 +629,7 @@ export function getLIBForYear(
   lockedAnchor?: LockedAnchor,
 ): number {
   const anchorYear = lockedAnchor?.year ?? BASELINE_YEAR;
-  const anchorLib = lockedAnchor?.lib ?? LIB_2024;
+  const anchorLib = lockedAnchor?.lib ?? roundLibForYear(anchorYear) ?? LIB_2024;
 
   if (year === anchorYear) return anchorLib;
 
@@ -725,7 +778,6 @@ export function runLIBScenario(
 
   // Supply shed params with defaults for backward compat
   const supplyShEdPop = params.supplyShEdPopulation ?? DEFAULT_SUPPLY_SHED_POPULATION;
-  const extrapRate = params.extrapolationRate ?? DEFAULT_EXTRAPOLATION_RATE;
   const reportedYears = new Set(params.reportedYears ?? [anchorYear]);
 
   // Anchor-year stats (2024 baseline, or the latest survey round)
@@ -742,12 +794,10 @@ export function runLIBScenario(
   const offboarding = params.t1Offboarding ?? {};
   let cumulativeOffboarded = 0;
 
-  // Track "previously above LIB" for each farmer to correctly compute "moved above"
-  // Only count transitions from below→above within existing population
-  const t1PrevAbove = new Set<number>();
-  // Initialize with baseline above-LIB farmers
+  // "Moved above" counts households below LIB in the anchor year that are above in the displayed year
+  const t1AnchorAbove = new Set<number>();
   for (const f of t1Active) {
-    if (f.totalNetIncome > baselineLIB * f.sizeFactor) t1PrevAbove.add(f.id);
+    if (f.totalNetIncome > baselineLIB * f.sizeFactor) t1AnchorAbove.add(f.id);
   }
 
   const yearlyResults: YearlyResult[] = [];
@@ -776,20 +826,11 @@ export function runLIBScenario(
     const t1Above = Math.round(t1SampleAbove * t1DisplayScale);
     const t1TotalDisplay = activeT1Count;
 
-    // "Moved above" — only count transitions within existing population
     let t1Moved = 0;
     t1Active.forEach((f, i) => {
-      const wasAbove = t1PrevAbove.has(f.id);
-      const isAbove = t1SampleIncomes[i] > t1Libs[i];
-      if (!wasAbove && isAbove) t1Moved++;
+      if (!t1AnchorAbove.has(f.id) && t1SampleIncomes[i] > t1Libs[i]) t1Moved++;
     });
     const t1MovedScaled = Math.round(t1Moved * t1DisplayScale);
-
-    // Update tracking for next year
-    t1Active.forEach((f, i) => {
-      if (t1SampleIncomes[i] > t1Libs[i]) t1PrevAbove.add(f.id);
-      else t1PrevAbove.delete(f.id);
-    });
 
     // ── Legacy projections (inflation-only, no lever effects) ──
     let legacySampleIncomes: number[] = [];
@@ -803,25 +844,39 @@ export function runLIBScenario(
       legacyTotalDisplay = activeLegacyCount;
     }
 
-    // ── T2 projections ──
-    const t2ActiveFarmers: { income: number; incomeIncrease: number; sizeFactor: number }[] = [];
-    for (const [joinYear, cohortFarmers] of Object.entries(t2CohortSchedule)) {
+    // ── T2 projections: each cohort is the T2 survey sample weighted to the cohort size ──
+    const t2ActiveFarmers: { income: number; incomeIncrease: number; sizeFactor: number; weight: number; movedAbove: boolean }[] = [];
+    for (const [joinYear, cohort] of Object.entries(t2CohortSchedule)) {
       const jy = Number(joinYear);
-      if (jy > year) continue;
-      for (const farmer of cohortFarmers) {
+      if (jy > year || cohort.weight === 0) continue;
+      const joinLib = getLIBForYear(jy, params.yearlyIndices, params.lockedAnchor);
+      for (const farmer of cohort.farmers) {
         const income = projectFarmerIncome(farmer, params, year, jy);
         const joinIncome = projectFarmerIncome(farmer, params, jy, jy);
-        t2ActiveFarmers.push({ income, incomeIncrease: income - joinIncome, sizeFactor: farmer.sizeFactor });
+        t2ActiveFarmers.push({
+          income,
+          incomeIncrease: income - joinIncome,
+          sizeFactor: farmer.sizeFactor,
+          weight: cohort.weight,
+          movedAbove: joinIncome <= joinLib * farmer.sizeFactor && income > lib * farmer.sizeFactor,
+        });
       }
     }
 
     const t2Incomes = t2ActiveFarmers.map((f) => f.income);
-    const t2Above = t2ActiveFarmers.filter((f) => f.income > lib * f.sizeFactor).length;
-    const t2BelowGaps = t2ActiveFarmers.map((f) => lib * f.sizeFactor - f.income).filter((g) => g >= 0);
+    const t2Weights = t2ActiveFarmers.map((f) => f.weight);
+    const t2CountRaw = t2Weights.reduce((a, b) => a + b, 0);
+    const t2AboveRaw = t2ActiveFarmers.reduce((n, f) => n + (f.income > lib * f.sizeFactor ? f.weight : 0), 0);
+    const t2Count = Math.round(t2CountRaw);
+    const t2Above = Math.round(t2AboveRaw);
+    const t2Moved = Math.round(t2ActiveFarmers.reduce((n, f) => n + (f.movedAbove ? f.weight : 0), 0));
+    const t2Below = t2ActiveFarmers.filter((f) => f.income <= lib * f.sizeFactor);
+    const t2BelowGaps = t2Below.map((f) => lib * f.sizeFactor - f.income);
+    const t2BelowWeights = t2Below.map((f) => f.weight);
 
-    // Baseline year: no T2 cohort exists yet, but the line should start at the
-    // T2 survey baseline rather than 0 (display stats only — counts stay 0).
-    const t2BaselineSurveyStats = year === anchorYear && t2Incomes.length === 0 && t2Base.length > 0
+    // Anchor year: no T2 cohort exists yet, but the line should start at the
+    // T2 survey value rather than 0 (display stats only — counts stay 0).
+    const t2BaselineSurveyStats = year === anchorYear && t2Count === 0 && t2Base.length > 0
       ? (() => {
           const incomes = t2Base.map((f) => f.totalNetIncome);
           const above = t2Base.filter((f) => f.totalNetIncome > lib * f.sizeFactor).length;
@@ -836,27 +891,8 @@ export function runLIBScenario(
         })()
       : null;
 
-    // T2 "moved above": only count those who were below LIB in the *previous* year
-    // and are now above. New entrants who were already above don't count.
-    let t2Moved = 0;
-    if (year > anchorYear) {
-      const prevLib = getLIBForYear(year - 1, params.yearlyIndices, params.lockedAnchor);
-      for (const [joinYear, cohortFarmers] of Object.entries(t2CohortSchedule)) {
-        const jy = Number(joinYear);
-        if (jy > year) continue;
-        for (const farmer of cohortFarmers) {
-          if (jy === year) continue; // new entrant this year — skip
-          const prevIncome = projectFarmerIncome(farmer, params, year - 1, jy);
-          const currIncome = projectFarmerIncome(farmer, params, year, jy);
-          if (prevIncome <= prevLib * farmer.sizeFactor && currIncome > lib * farmer.sizeFactor) t2Moved++;
-        }
-      }
-    }
-
     // ── Non-program population (modeled from control group, inflation-only) ──
     // The control sample represents the non-program supply shed population.
-    // We apply the extrapolation rate to determine how much of the supply shed
-    // the measured data credibly covers.
     const nonProgramSampleIncomes = controlSample.map((f) => f.totalNetIncome * baseInflation);
     const nonProgramSampleAbove = nonProgramSampleIncomes.filter((inc, i) => inc > lib * controlSample[i].sizeFactor).length;
     const nonProgramPctAbove = controlSample.length > 0
@@ -865,7 +901,7 @@ export function runLIBScenario(
     const nonProgramAvgInc = nonProgramSampleIncomes.length > 0 ? mean(nonProgramSampleIncomes) : 0;
 
     // Non-program population = supply shed - all program farmers
-    const programTotal = t1TotalDisplay + legacyTotalDisplay + t2Incomes.length;
+    const programTotal = t1TotalDisplay + legacyTotalDisplay + t2Count;
     const nonProgramTotal = Math.max(0, supplyShEdPop - programTotal);
     const nonProgramAbove = Math.round(nonProgramTotal * (nonProgramPctAbove / 100));
 
@@ -879,19 +915,22 @@ export function runLIBScenario(
 
     const t1Weight = t1TotalDisplay;
     const legacyWeight = legacyTotalDisplay;
-    const t2Weight = t2Incomes.length;
+    const t2Weight = t2Count;
     const totalWeight = t1Weight + legacyWeight + t2Weight;
     const t1AvgInc = t1SampleIncomes.length > 0 ? mean(t1SampleIncomes) : 0;
     const legacyAvgInc = legacySampleIncomes.length > 0 ? mean(legacySampleIncomes) : 0;
-    const t2AvgInc = t2Incomes.length > 0 ? mean(t2Incomes) : 0;
+    const t2AvgInc = t2Count > 0 ? weightedMean(t2Incomes, t2Weights) : 0;
     const totalAvgInc = totalWeight > 0
       ? (t1AvgInc * t1Weight + legacyAvgInc * legacyWeight + t2AvgInc * t2Weight) / totalWeight
       : 0;
 
-    const allBelowGaps = [
-      ...t1SampleBelowGaps,
-      ...(params.includeT1Legacy ? legacySampleIncomes.map((inc, i) => t1Libs[i] - inc).filter((g) => g >= 0) : []),
-      ...t2BelowGaps,
+    // Gap among below-LIB households, each group weighted by the households it stands for
+    const legacyBelowGaps = params.includeT1Legacy ? legacySampleIncomes.map((inc, i) => t1Libs[i] - inc).filter((g) => g >= 0) : [];
+    const allBelowGaps = [...t1SampleBelowGaps, ...legacyBelowGaps, ...t2BelowGaps];
+    const allBelowWeights = [
+      ...t1SampleBelowGaps.map(() => t1DisplayScale),
+      ...legacyBelowGaps.map(() => legacyDisplayScale),
+      ...t2BelowWeights,
     ];
 
     const totalPctAboveLIB = totalWeight > 0 ? (totalAbove / totalFarmersDisplay) * 100 : 0;
@@ -906,7 +945,7 @@ export function runLIBScenario(
     const nonProgramIncreases = controlSample.map((f) => f.totalNetIncome * (baseInflation - 1));
 
     // ── Supply Shed KPI ──
-    // numerator = program above + non-program above (extrapolated)
+    // numerator = program above + non-program above (Control share applied to the remainder)
     // denominator = total supply shed population
     const supplyShEdAbove = totalAbove + nonProgramAbove;
     const supplyShEdKPI = supplyShEdPop > 0 ? (supplyShEdAbove / supplyShEdPop) * 100 : 0;
@@ -928,22 +967,22 @@ export function runLIBScenario(
       legacyAboveLIB: legacyAbove,
       legacyPctAboveLIB: legacyPct,
       legacyAvgIncome: legacyAvgInc,
-      t2TotalFarmers: t2Incomes.length,
+      t2TotalFarmers: t2Count,
       t2AboveLIB: t2Above,
       t2PctAboveLIB: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.pct
-        : t2Incomes.length > 0 ? (t2Above / t2Incomes.length) * 100 : 0,
+        : t2CountRaw > 0 ? (t2AboveRaw / t2CountRaw) * 100 : 0,
       t2AvgIncome: t2BaselineSurveyStats ? t2BaselineSurveyStats.avg : t2AvgInc,
       t2MedianIncome: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.med
-        : t2Incomes.length > 0 ? median(t2Incomes) : 0,
+        : t2Count > 0 ? weightedMedian(t2Incomes, t2Weights) : 0,
       t2AvgLIBGap: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.avgGap
-        : t2BelowGaps.length > 0 ? mean(t2BelowGaps) : 0,
+        : t2BelowGaps.length > 0 ? weightedMean(t2BelowGaps, t2BelowWeights) : 0,
       t2MedianLIBGap: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.medGap
-        : t2BelowGaps.length > 0 ? median(t2BelowGaps) : 0,
-      t2MedianIncomeIncrease: t2Increases.length > 0 ? median(t2Increases) : 0,
+        : t2BelowGaps.length > 0 ? weightedMedian(t2BelowGaps, t2BelowWeights) : 0,
+      t2MedianIncomeIncrease: t2Increases.length > 0 ? weightedMedian(t2Increases, t2Weights) : 0,
       t2MovedAboveLIB: t2Moved,
       nonProgramTotalFarmers: nonProgramTotal,
       nonProgramAboveLIB: nonProgramAbove,
@@ -957,7 +996,7 @@ export function runLIBScenario(
       totalPctAboveLIB,
       totalAvgIncome: totalAvgInc,
       totalMovedAboveLIB: t1MovedScaled + t2Moved,
-      totalAvgLIBGap: allBelowGaps.length > 0 ? mean(allBelowGaps) : 0,
+      totalAvgLIBGap: allBelowGaps.length > 0 ? weightedMean(allBelowGaps, allBelowWeights) : 0,
       supplyShEdKPI,
       supplyShEdTotalFarmers: supplyShEdPop,
       supplyShEdAboveLIB: supplyShEdAbove,
@@ -1008,44 +1047,34 @@ export function runLIBScenario(
 
 // ─── T2 Cohort Builder ────────────────────────────────────────────────────────
 
+interface T2Cohort {
+  /** The anchor round's T2 survey households */
+  farmers: FarmerBaseline[];
+  /** Households each survey record stands for: cohort size / sample size */
+  weight: number;
+}
+
 /**
- * Build T2 cohorts by resampling from T2 baseline data.
- * Each cohort year gets a set of "synthetic" farmers based on the T2 baseline distribution.
+ * Build T2 cohorts from the T2 survey sample. Each cohort year reuses the whole
+ * sample with a weight, so a cohort of any size keeps the survey's distribution exactly.
  */
 function buildT2Cohorts(
   t2Base: FarmerBaseline[],
   intake: Record<number, number>,
   modelYears?: number[],
   anchorYear: number = BASELINE_YEAR
-): Record<number, FarmerBaseline[]> {
+): Record<number, T2Cohort> {
   if (t2Base.length === 0) return {};
 
-  const cohorts: Record<number, FarmerBaseline[]> = {};
+  const cohorts: Record<number, T2Cohort> = {};
   let totalAssigned = 0;
   const yearsToUse = modelYears ?? [...YEARS];
 
   for (const year of yearsToUse) {
     if (year === anchorYear) continue; // T2 cohorts start the year after the anchor round
-    const count = intake[year] ?? 0;
-    if (count === 0 || totalAssigned >= MAX_T2_FARMERS) {
-      cohorts[year] = [];
-      continue;
-    }
-
-    const actualCount = Math.min(count, MAX_T2_FARMERS - totalAssigned);
-
-    // Sample from T2 base with replacement (cycling through)
-    const cohortFarmers: FarmerBaseline[] = [];
-    for (let i = 0; i < actualCount; i++) {
-      const baseIdx = i % t2Base.length;
-      cohortFarmers.push({
-        ...t2Base[baseIdx],
-        id: 100_000 + year * 10_000 + i, // unique synthetic ID
-      });
-    }
-
-    cohorts[year] = cohortFarmers;
-    totalAssigned += actualCount;
+    const count = Math.min(intake[year] ?? 0, Math.max(0, MAX_T2_FARMERS - totalAssigned));
+    cohorts[year] = { farmers: count > 0 ? t2Base : [], weight: count / t2Base.length };
+    totalAssigned += count;
   }
 
   return cohorts;
@@ -1189,13 +1218,12 @@ export function createDefaultParams(name = "Untitled Scenario", projectionYears 
     crops,
     otherOnFarmChange: 0,
     offFarmChange: 0,
-    t2YearlyIntake: projectionYears === 6 && anchorYear === BASELINE_YEAR ? { ...DEFAULT_T2_INTAKE } : generateDefaultT2Intake(projectionYears, anchorYear),
+    t2YearlyIntake: generateDefaultT2Intake(projectionYears, anchorYear),
     includeT1Legacy: true,  // now on by default since legacy is part of supply shed
     targetYear: anchorYear + projectionYears,
     projectionYears,
     leverMode: "percentage",
     supplyShEdPopulation: DEFAULT_SUPPLY_SHED_POPULATION,
-    extrapolationRate: DEFAULT_EXTRAPOLATION_RATE,
     t1Offboarding: generateDefaultT1Offboarding(projectionYears, anchorYear),
     reportedYears: [anchorYear],
     anchorYear,
@@ -1450,7 +1478,7 @@ export function downloadScenarioExcel(
       { label: "Total Farmers", value: summary.totalFarmers.toLocaleString(), bg: BRAND.lightPurple },
       { label: "% Above LIB", value: `${summary.totalPctAboveLIB.toFixed(1)}%`, bg: BRAND.lightGreen },
       { label: "Avg Income", value: `${formatMoney(summary.totalAvgIncome)}`, bg: BRAND.lightGold },
-      { label: "Moved Above LIB", value: `+${summary.totalMovedAboveLIB.toLocaleString()}`, bg: BRAND.lightGreen },
+      { label: `Moved Above LIB since ${anchorYear}`, value: `+${summary.totalMovedAboveLIB.toLocaleString()}`, bg: BRAND.lightGreen },
     ];
 
     // KPI values row
@@ -1497,12 +1525,11 @@ export function downloadScenarioExcel(
   r++;
   const settings: [string, string | number][] = [
     ["Projection Horizon", `${scenario.projectionYears ?? 6} years (${anchorYear}–${scenario.targetYear})`],
-    ["Anchor Survey Round", anchorYear === BASELINE_YEAR ? "2024 baseline" : `${anchorYear} survey (Heurista midline)`],
+    ["Anchor Survey Round", ROUNDS.find((r) => r.surveyYear === anchorYear)?.label ?? `${anchorYear} survey`],
     ["Target Year", scenario.targetYear],
     ["T1 Program Farmers (fixed total)", PROGRAM_T1_FARMERS.toLocaleString()],
     ["T1 Offboarding Plan", scenario.includeT1Legacy ? "✓ Enabled" : "✗ Disabled"],
     ["Supply Shed Population", (scenario.supplyShEdPopulation ?? DEFAULT_SUPPLY_SHED_POPULATION).toLocaleString()],
-    ["Extrapolation Rate", `${((scenario.extrapolationRate ?? DEFAULT_EXTRAPOLATION_RATE) * 100).toFixed(0)}%`],
     ["Lever Mode", scenario.leverMode ?? "percentage"],
     ["Other On-Farm Income Change (incl. livestock)", fmtPct(scenario.otherOnFarmChange)],
     ["Off-Farm Income Change", fmtPct(scenario.offFarmChange)],
@@ -1670,7 +1697,6 @@ export function downloadScenarioExcel(
     ["offFarmChange", scenario.offFarmChange],
     ["leverMode", scenario.leverMode ?? "percentage"],
     ["supplyShEdPopulation", scenario.supplyShEdPopulation ?? DEFAULT_SUPPLY_SHED_POPULATION],
-    ["extrapolationRate", scenario.extrapolationRate ?? DEFAULT_EXTRAPOLATION_RATE],
     [],
     ["Crop", "yieldChange", "priceChange", "costChange", "acreageChange"],
   ];
@@ -1822,7 +1848,6 @@ function parseExcelDataSheet(sheet: XLSX.WorkSheet): LIBScenarioParams | { error
     otherOnFarmChange: (Number(kv.otherOnFarmChange) || 0) + (Number(kv.livestockChange) || 0),
     offFarmChange: kv.offFarmChange,
     supplyShEdPopulation: kv.supplyShEdPopulation,
-    extrapolationRate: kv.extrapolationRate,
     crops: cropData,
     t2YearlyIntake: intakeData,
   };
@@ -1898,9 +1923,6 @@ function validateScenarioParams(raw: Record<string, unknown>): LIBScenarioParams
     // Fixed (₹) mode is disabled until driver-based levers land (Phase 3)
     leverMode: "percentage" as LeverMode,
     supplyShEdPopulation: clamp(Number(raw.supplyShEdPopulation) || DEFAULT_SUPPLY_SHED_POPULATION, 1000, 10_000_000),
-    extrapolationRate: (EXTRAPOLATION_RATES.includes(Number(raw.extrapolationRate) as ExtrapolationRate)
-      ? Number(raw.extrapolationRate)
-      : DEFAULT_EXTRAPOLATION_RATE) as ExtrapolationRate,
     t1Offboarding,
     reportedYears,
   };
@@ -1963,7 +1985,7 @@ export function downloadComparisonExcel(
     { label: "Total Farmers", key: "totalFarmers", fmt: (v) => v.toLocaleString() },
     { label: "% Above LIB", key: "totalPctAboveLIB", fmt: (v) => v.toFixed(1) + "%" },
     { label: "# Above LIB", key: "totalAboveLIB", fmt: (v) => v.toLocaleString() },
-    { label: "Moved Above LIB", key: "totalMovedAboveLIB", fmt: (v) => "+" + v.toLocaleString() },
+    { label: `Moved Above LIB since ${results[0]?.params.anchorYear ?? BASELINE_YEAR}`, key: "totalMovedAboveLIB", fmt: (v) => "+" + v.toLocaleString() },
     { label: "Avg Income", key: "totalAvgIncome", fmt: (v) => formatMoney(v) },
     { label: "Avg LIB Gap", key: "totalAvgLIBGap", fmt: (v) => formatMoney(v) },
     { label: "T1 % Above LIB", key: "t1PctAboveLIB", fmt: (v) => v.toFixed(1) + "%" },
@@ -1993,7 +2015,7 @@ export function downloadComparisonExcel(
   // Insights summary if available
   if (insights) {
     r += 1;
-    addSectionHeader(ws1, r, "AI ANALYSIS SUMMARY", totalCols);
+    addSectionHeader(ws1, r, "COMPARISON SUMMARY", totalCols);
     r++;
     ws1.mergeCells(r, 1, r, totalCols);
     const insightCell = ws1.getCell(r, 1);
@@ -2003,10 +2025,10 @@ export function downloadComparisonExcel(
     ws1.getRow(r).height = 60;
     r++;
 
-    if (insights.bestPerformer.scenarioName !== "Business as Usual") {
+    if (insights.highestShare.scenarioName !== "Business as Usual") {
       ws1.mergeCells(r, 1, r, totalCols);
       const bpCell = ws1.getCell(r, 1);
-      bpCell.value = `★ Best Performer: ${insights.bestPerformer.scenarioName} — ${insights.bestPerformer.description}`;
+      bpCell.value = `Highest share above LIB: ${insights.highestShare.scenarioName} — ${insights.highestShare.description}`;
       bpCell.font = { size: 10, color: { argb: BRAND.green.replace("FF", "") }, name: "Calibri" };
       bpCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.lightGreen } };
       bpCell.alignment = { wrapText: true, vertical: "top" };
