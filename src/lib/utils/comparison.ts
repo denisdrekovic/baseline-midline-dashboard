@@ -192,7 +192,7 @@ const METRICS: MetricDef[] = [
   },
   {
     id: "avgWEI",
-    label: "Women Empowerment Index (2026 asked different questions)",
+    label: "Women Empowerment Index (same eight topics; four items reworded in 2026)",
     extract: (f) => {
       const scores = f.map((x) => x.womenEmpowerment).filter((v): v is number => v != null && isFinite(v));
       return avg(scores);

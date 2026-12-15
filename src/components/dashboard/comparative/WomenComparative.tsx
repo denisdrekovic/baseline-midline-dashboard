@@ -282,7 +282,7 @@ export default function WomenComparative({ data, projectFilter }: WomenComparati
       </ChartContainer>
 
       {/* ── 3. WEI by Group ── */}
-      <ChartContainer title="WEI Score by Group" subtitle="Baseline → Midline · not strictly comparable, the two rounds scored different questions"
+      <ChartContainer title="WEI Score by Group" subtitle="Baseline → Midline · same eight topics; N7 to N9 and N14 were reworded in 2026, so read the change as direction"
         tableData={weiDumbbell.map((d) => ({
           Group: d.label,
           Baseline: d.baseline.toFixed(2),
@@ -300,7 +300,7 @@ export default function WomenComparative({ data, projectFilter }: WomenComparati
       </ChartContainer>
 
       {/* ── 4. Empowerment Radar ── */}
-      <ChartContainer title="Empowerment Dimensions" subtitle="% Empowered (score ≥ 3) — only the five topics both rounds asked; wording differs, read as direction"
+      <ChartContainer title="Empowerment Dimensions" subtitle="% with equal or greater influence — the four items whose wording did not change between rounds (N10 to N13)"
         tableData={radarData.map((d) => ({
           Dimension: d.subject,
           "Baseline (%)": `${d.Baseline}%`,
