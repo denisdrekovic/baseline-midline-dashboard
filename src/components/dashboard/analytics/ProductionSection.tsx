@@ -79,8 +79,9 @@ export default function ProductionSection({ data }: Props) {
         f.irrigationSession !== "" &&
         f.irrigationSession !== "No"
     ).length;
+    const irrigAsked = data.some((f) => f.irrigationSession != null && f.irrigationSession !== "");
     const irrigPct = data.length ? (irrigated / data.length) * 100 : 0;
-    return { avgAcre, avgTotalExpenses, avgTotalIncome, avgFixedCost, avgOffFarmDep, irrigPct };
+    return { avgAcre, avgTotalExpenses, avgTotalIncome, avgFixedCost, avgOffFarmDep, irrigPct, irrigAsked };
   }, [data]);
 
   /* ===================================================================
@@ -177,7 +178,7 @@ export default function ProductionSection({ data }: Props) {
       { Metric: `Avg Gross Income (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgTotalIncome)) },
       { Metric: `Avg Expenses (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgTotalExpenses)) },
       { Metric: `Avg Fixed Costs (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgFixedCost)) },
-      { Metric: "Irrigation Coverage (%)", Value: production.irrigPct.toFixed(1) },
+      { Metric: "Irrigation Coverage (%)", Value: production.irrigAsked ? production.irrigPct.toFixed(1) : "not asked" },
     ];
     for (const cs of cropStats) {
       rows.push({ Metric: `${cs.name} — Farmers`, Value: cs.farmerCount });
@@ -258,7 +259,7 @@ export default function ProductionSection({ data }: Props) {
                 <MiniColorBarChart data={finBarData} height={120} tooltipTitle="Avg Production Economics (per farmer)" tooltipFormatter={(v) => formatDisplayMoney(v)} tooltipUnit={moneyCode()} />
               </SubChart>
 
-              <StatRow label="Irrigation Coverage" value={formatPercent(production.irrigPct)} />
+              <StatRow label="Irrigation Coverage" value={production.irrigAsked ? formatPercent(production.irrigPct) : "not asked"} />
 
               {/* Per-Crop Yield bar chart */}
               {!cropLoading && yieldBarData.length > 0 && (

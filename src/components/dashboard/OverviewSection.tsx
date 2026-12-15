@@ -41,7 +41,7 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
 
     // Off-farm dependency
     const offFarmDeps = data.map((f) => f.offFarmDependency).filter((v): v is number => v != null && isFinite(v));
-    const avgOffFarmDep = offFarmDeps.length ? offFarmDeps.reduce((a, b) => a + b, 0) / offFarmDeps.length : 0;
+    const medianOffFarmDep = offFarmDeps.length ? [...offFarmDeps].sort((a, b) => a - b)[Math.floor(offFarmDeps.length / 2)] : 0;
 
     // Daily per capita
     const dailyIncomes = data.map((f) => f.netIncomeDailyIndividual).filter((v): v is number => v != null && isFinite(v));
@@ -76,10 +76,11 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
       });
     }
 
-    if (avgOffFarmDep > 40) {
+    const offFarmSharePct = medianOffFarmDep * 100;
+    if (offFarmSharePct > 40) {
       findings.push({
         icon: "insight",
-        text: `${avgOffFarmDep.toFixed(0)}% of income comes from off-farm sources, indicating high dependency on non-agricultural livelihoods.`,
+        text: `The median household draws ${offFarmSharePct.toFixed(0)}% of its income from off-farm sources.`,
       });
     }
 
@@ -90,10 +91,10 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
         text: `The cohort is ${femalePct.toFixed(0)}% female (${formatNumber(female.length)} women, ${formatNumber(male.length)} men) with a median household income of ${formatUSD(medianIncome)}.`,
       });
     }
-    if (findings.length < 3 && avgOffFarmDep > 0) {
+    if (findings.length < 3 && offFarmSharePct > 0) {
       findings.push({
-        icon: avgOffFarmDep > 25 ? "warning" : "positive",
-        text: `Off-farm sources contribute ${avgOffFarmDep.toFixed(0)}% of total income on average across ${formatNumber(data.length)} households.`,
+        icon: offFarmSharePct > 25 ? "warning" : "positive",
+        text: `The median household draws ${(medianOffFarmDep * 100).toFixed(0)}% of its income from off-farm sources (${formatNumber(data.length)} households).`,
       });
     }
     if (findings.length < 3) {

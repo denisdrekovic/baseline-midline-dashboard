@@ -159,7 +159,8 @@ export default function IncomeCompositionSection({ data }: Props) {
     const offFarmDeps = data
       .map((f) => f.offFarmDependency)
       .filter((v): v is number => v != null && isFinite(v));
-    const avgOffFarmDep = offFarmDeps.length ? safeMean(offFarmDeps) : 0;
+    // offFarmDependency is a 0-1 ratio; report the median share in percent, as the comparative view does
+    const avgOffFarmDep = offFarmDeps.length ? [...offFarmDeps].sort((a, b) => a - b)[Math.floor(offFarmDeps.length / 2)] * 100 : 0;
 
     const dailyIncomes = data
       .map((f) => f.netIncomeDailyIndividual)
@@ -348,10 +349,10 @@ export default function IncomeCompositionSection({ data }: Props) {
       warnings.push(`Daily per-capita income is ${formatMoney(avgDailyPerCapita, undefined, 2)} — below the ${formatMoney(2.15, undefined, 2)} extreme poverty line.`);
     }
     if (avgOffFarmDep > 50) {
-      warnings.push(`${avgOffFarmDep.toFixed(0)}% off-farm dependency signals vulnerability to non-agricultural income shocks.`);
+      warnings.push(`The median household draws ${avgOffFarmDep.toFixed(0)}% of its income from off-farm sources.`);
     }
     if (offFarmPct > 40) {
-      warnings.push(`Off-farm income is ${offFarmPct.toFixed(0)}% of total — agricultural programs alone won't close income gaps.`);
+      warnings.push(`Off-farm income is ${offFarmPct.toFixed(0)}% of gross income components.`);
     }
     return { warnings };
   }, [incomeStats]);
@@ -451,7 +452,7 @@ export default function IncomeCompositionSection({ data }: Props) {
                         {formatUSD(source.value)}
                       </div>
                       <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5">
-                        {source.pct.toFixed(0)}% of total
+                        {source.pct.toFixed(0)}% of gross components
                       </div>
                       <div className="mt-1.5 h-0.5 rounded-full overflow-hidden" style={{ background: "var(--card-border)" }}>
                         <div
@@ -467,7 +468,7 @@ export default function IncomeCompositionSection({ data }: Props) {
               {/* Poverty & Dependency indicators */}
               <div className="grid grid-cols-3 gap-1.5">
                 <div className="text-center py-1.5 rounded-lg" style={{ background: "var(--card-bg-hover)" }}>
-                  <div className="text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">Off-Farm Dep.</div>
+                  <div className="text-[9px] uppercase tracking-wider text-[var(--text-tertiary)]">Off-Farm Share (median)</div>
                   <div className="text-xs font-mono font-bold mt-0.5" style={{ color: incomeStats.avgOffFarmDep > 50 ? "#FB8500" : undefined }}>
                     {incomeStats.avgOffFarmDep.toFixed(1)}%
                   </div>
