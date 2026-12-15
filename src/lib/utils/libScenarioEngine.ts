@@ -454,7 +454,7 @@ export const LIB_METHODOLOGY: {
     parameter: "LIB Benchmark",
     elasticity: "N/A (target line)",
     maxEffect: `${formatMoney(LIB_2024)} → ~${formatMoney(LIB_2024 * Math.pow(1 + LIB_INFLATION_RATE, 6))}`,
-    mechanism: `Baseline LIB (2024): ${formatMoney(LIB_2024)}. Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year), matching the Annual Lock basis per Mars KPI guidance. Rising benchmark makes the target harder each year.`,
+    mechanism: `Baseline LIB (2024): ${formatMoney(LIB_2024)}. Inflates by CPI only (default ${(LIB_INFLATION_RATE * 100).toFixed(1)}% per year), matching the Annual Lock basis per Mars KPI guidance. The figure is for a six-person household and each household is tested against it scaled to its own size, the same rule as the survey files' Above LIB flag. Rising benchmark makes the target harder each year.`,
     source: "India CPI (Mars KPI guidance)",
     sourceUrl: null,
   },
@@ -526,6 +526,17 @@ interface FarmerBaseline {
   livestockIncome: number;
   offFarmIncome: number;
   isGrower: Record<ModeledCrop, boolean>;
+  /** Household size / 6: the benchmark for this household is lib x sizeFactor, as in both rounds' Above LIB flags */
+  sizeFactor: number;
+}
+
+// Both converters write netIncomeDaily = net income / 365 and netIncomeDailyIndividual = that / household
+// size, so their ratio recovers the household size without a separate field (six when it cannot).
+function householdSizeOf(f: Farmer): number {
+  const a = f.netIncomeDaily, b = f.netIncomeDailyIndividual;
+  if (a == null || b == null || !isFinite(a) || !isFinite(b) || b === 0) return 6;
+  const n = Math.round(a / b);
+  return n >= 1 && n <= 30 ? n : 6;
 }
 
 function extractBaseline(farmer: Farmer): FarmerBaseline | null {
@@ -548,6 +559,7 @@ function extractBaseline(farmer: Farmer): FarmerBaseline | null {
     livestockIncome: farmer.livestockIncome ?? 0,
     offFarmIncome: farmer.offFarmNetIncome ?? 0,
     isGrower: isGrower as Record<ModeledCrop, boolean>,
+    sizeFactor: householdSizeOf(farmer) / 6,
   };
 }
 
@@ -718,7 +730,7 @@ export function runLIBScenario(
 
   // Anchor-year stats (2024 baseline, or the latest survey round)
   const baselineLIB = getLIBForYear(anchorYear, params.yearlyIndices, params.lockedAnchor);
-  const t1SampleAbove2024 = t1Active.filter((f) => f.totalNetIncome > baselineLIB).length;
+  const t1SampleAbove2024 = t1Active.filter((f) => f.totalNetIncome > baselineLIB * f.sizeFactor).length;
   const baselineAbove = Math.round(t1SampleAbove2024 * t1ScaleFactor);
 
   const modelYears = generateYears(params.projectionYears ?? 6, anchorYear);
@@ -735,7 +747,7 @@ export function runLIBScenario(
   const t1PrevAbove = new Set<number>();
   // Initialize with baseline above-LIB farmers
   for (const f of t1Active) {
-    if (f.totalNetIncome > baselineLIB) t1PrevAbove.add(f.id);
+    if (f.totalNetIncome > baselineLIB * f.sizeFactor) t1PrevAbove.add(f.id);
   }
 
   const yearlyResults: YearlyResult[] = [];
@@ -756,8 +768,10 @@ export function runLIBScenario(
 
     // ── T1 Core projections ──
     const t1SampleIncomes = t1Active.map((f) => projectFarmerIncome(f, params, year));
-    const t1SampleAbove = t1SampleIncomes.filter((inc) => inc > lib).length;
-    const t1SampleBelow = t1SampleIncomes.filter((inc) => inc <= lib);
+    // Each household's own benchmark: the six-person figure scaled to its size
+    const t1Libs = t1Active.map((f) => lib * f.sizeFactor);
+    const t1SampleAbove = t1SampleIncomes.filter((inc, i) => inc > t1Libs[i]).length;
+    const t1SampleBelowGaps = t1SampleIncomes.map((inc, i) => t1Libs[i] - inc).filter((g) => g >= 0);
 
     const t1Above = Math.round(t1SampleAbove * t1DisplayScale);
     const t1TotalDisplay = activeT1Count;
@@ -766,14 +780,14 @@ export function runLIBScenario(
     let t1Moved = 0;
     t1Active.forEach((f, i) => {
       const wasAbove = t1PrevAbove.has(f.id);
-      const isAbove = t1SampleIncomes[i] > lib;
+      const isAbove = t1SampleIncomes[i] > t1Libs[i];
       if (!wasAbove && isAbove) t1Moved++;
     });
     const t1MovedScaled = Math.round(t1Moved * t1DisplayScale);
 
     // Update tracking for next year
     t1Active.forEach((f, i) => {
-      if (t1SampleIncomes[i] > lib) t1PrevAbove.add(f.id);
+      if (t1SampleIncomes[i] > t1Libs[i]) t1PrevAbove.add(f.id);
       else t1PrevAbove.delete(f.id);
     });
 
@@ -784,40 +798,40 @@ export function runLIBScenario(
     let legacyTotalDisplay = 0;
     if (params.includeT1Legacy && activeLegacyCount > 0) {
       legacySampleIncomes = t1Active.map((f) => f.totalNetIncome * baseInflation);
-      legacySampleAbove = legacySampleIncomes.filter((inc) => inc > lib).length;
+      legacySampleAbove = legacySampleIncomes.filter((inc, i) => inc > t1Libs[i]).length;
       legacyAbove = Math.round(legacySampleAbove * legacyDisplayScale);
       legacyTotalDisplay = activeLegacyCount;
     }
 
     // ── T2 projections ──
-    const t2ActiveFarmers: { income: number; incomeIncrease: number }[] = [];
+    const t2ActiveFarmers: { income: number; incomeIncrease: number; sizeFactor: number }[] = [];
     for (const [joinYear, cohortFarmers] of Object.entries(t2CohortSchedule)) {
       const jy = Number(joinYear);
       if (jy > year) continue;
       for (const farmer of cohortFarmers) {
         const income = projectFarmerIncome(farmer, params, year, jy);
         const joinIncome = projectFarmerIncome(farmer, params, jy, jy);
-        t2ActiveFarmers.push({ income, incomeIncrease: income - joinIncome });
+        t2ActiveFarmers.push({ income, incomeIncrease: income - joinIncome, sizeFactor: farmer.sizeFactor });
       }
     }
 
     const t2Incomes = t2ActiveFarmers.map((f) => f.income);
-    const t2Above = t2Incomes.filter((inc) => inc > lib).length;
-    const t2Below = t2Incomes.filter((inc) => inc <= lib);
+    const t2Above = t2ActiveFarmers.filter((f) => f.income > lib * f.sizeFactor).length;
+    const t2BelowGaps = t2ActiveFarmers.map((f) => lib * f.sizeFactor - f.income).filter((g) => g >= 0);
 
     // Baseline year: no T2 cohort exists yet, but the line should start at the
     // T2 survey baseline rather than 0 (display stats only — counts stay 0).
     const t2BaselineSurveyStats = year === anchorYear && t2Incomes.length === 0 && t2Base.length > 0
       ? (() => {
           const incomes = t2Base.map((f) => f.totalNetIncome);
-          const above = incomes.filter((inc) => inc > lib).length;
-          const below = incomes.filter((inc) => inc <= lib);
+          const above = t2Base.filter((f) => f.totalNetIncome > lib * f.sizeFactor).length;
+          const belowGaps = t2Base.map((f) => lib * f.sizeFactor - f.totalNetIncome).filter((g) => g >= 0);
           return {
             pct: (above / incomes.length) * 100,
             avg: mean(incomes),
             med: median(incomes),
-            avgGap: below.length > 0 ? mean(below.map((inc) => lib - inc)) : 0,
-            medGap: below.length > 0 ? median(below.map((inc) => lib - inc)) : 0,
+            avgGap: belowGaps.length > 0 ? mean(belowGaps) : 0,
+            medGap: belowGaps.length > 0 ? median(belowGaps) : 0,
           };
         })()
       : null;
@@ -834,7 +848,7 @@ export function runLIBScenario(
           if (jy === year) continue; // new entrant this year — skip
           const prevIncome = projectFarmerIncome(farmer, params, year - 1, jy);
           const currIncome = projectFarmerIncome(farmer, params, year, jy);
-          if (prevIncome <= prevLib && currIncome > lib) t2Moved++;
+          if (prevIncome <= prevLib * farmer.sizeFactor && currIncome > lib * farmer.sizeFactor) t2Moved++;
         }
       }
     }
@@ -844,7 +858,7 @@ export function runLIBScenario(
     // We apply the extrapolation rate to determine how much of the supply shed
     // the measured data credibly covers.
     const nonProgramSampleIncomes = controlSample.map((f) => f.totalNetIncome * baseInflation);
-    const nonProgramSampleAbove = nonProgramSampleIncomes.filter((inc) => inc > lib).length;
+    const nonProgramSampleAbove = nonProgramSampleIncomes.filter((inc, i) => inc > lib * controlSample[i].sizeFactor).length;
     const nonProgramPctAbove = controlSample.length > 0
       ? (nonProgramSampleAbove / controlSample.length) * 100
       : 0;
@@ -874,10 +888,10 @@ export function runLIBScenario(
       ? (t1AvgInc * t1Weight + legacyAvgInc * legacyWeight + t2AvgInc * t2Weight) / totalWeight
       : 0;
 
-    const allBelowIncomes = [
-      ...t1SampleBelow,
-      ...(params.includeT1Legacy ? legacySampleIncomes.filter((inc) => inc <= lib) : []),
-      ...t2Below,
+    const allBelowGaps = [
+      ...t1SampleBelowGaps,
+      ...(params.includeT1Legacy ? legacySampleIncomes.map((inc, i) => t1Libs[i] - inc).filter((g) => g >= 0) : []),
+      ...t2BelowGaps,
     ];
 
     const totalPctAboveLIB = totalWeight > 0 ? (totalAbove / totalFarmersDisplay) * 100 : 0;
@@ -885,9 +899,8 @@ export function runLIBScenario(
     // ── Median metrics for the cohort tiles ──
     // Income increases are NOMINAL (include ~4%/yr inflation); the non-program
     // figure is the inflation-only comparator readers should difference against.
-    const t1BelowGaps = t1SampleBelow.map((inc) => lib - inc);
-    const t2BelowGaps = t2Below.map((inc) => lib - inc);
-    const nonProgramBelowGaps = nonProgramSampleIncomes.filter((inc) => inc <= lib).map((inc) => lib - inc);
+    const t1BelowGaps = t1SampleBelowGaps;
+    const nonProgramBelowGaps = nonProgramSampleIncomes.map((inc, i) => lib * controlSample[i].sizeFactor - inc).filter((g) => g >= 0);
     const t1Increases = t1Active.map((f, i) => t1SampleIncomes[i] - f.totalNetIncome);
     const t2Increases = t2ActiveFarmers.map((f) => f.incomeIncrease);
     const nonProgramIncreases = controlSample.map((f) => f.totalNetIncome * (baseInflation - 1));
@@ -907,7 +920,7 @@ export function runLIBScenario(
       t1PctAboveLIB: t1Pct,
       t1AvgIncome: t1AvgInc,
       t1MedianIncome: t1SampleIncomes.length > 0 ? median(t1SampleIncomes) : 0,
-      t1AvgLIBGap: t1SampleBelow.length > 0 ? mean(t1BelowGaps) : 0,
+      t1AvgLIBGap: t1BelowGaps.length > 0 ? mean(t1BelowGaps) : 0,
       t1MedianLIBGap: t1BelowGaps.length > 0 ? median(t1BelowGaps) : 0,
       t1MedianIncomeIncrease: t1Increases.length > 0 ? median(t1Increases) : 0,
       t1MovedAboveLIB: t1MovedScaled,
@@ -926,7 +939,7 @@ export function runLIBScenario(
         : t2Incomes.length > 0 ? median(t2Incomes) : 0,
       t2AvgLIBGap: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.avgGap
-        : t2Below.length > 0 ? mean(t2BelowGaps) : 0,
+        : t2BelowGaps.length > 0 ? mean(t2BelowGaps) : 0,
       t2MedianLIBGap: t2BaselineSurveyStats
         ? t2BaselineSurveyStats.medGap
         : t2BelowGaps.length > 0 ? median(t2BelowGaps) : 0,
@@ -944,7 +957,7 @@ export function runLIBScenario(
       totalPctAboveLIB,
       totalAvgIncome: totalAvgInc,
       totalMovedAboveLIB: t1MovedScaled + t2Moved,
-      totalAvgLIBGap: allBelowIncomes.length > 0 ? mean(allBelowIncomes.map((inc) => lib - inc)) : 0,
+      totalAvgLIBGap: allBelowGaps.length > 0 ? mean(allBelowGaps) : 0,
       supplyShEdKPI,
       supplyShEdTotalFarmers: supplyShEdPop,
       supplyShEdAboveLIB: supplyShEdAbove,
