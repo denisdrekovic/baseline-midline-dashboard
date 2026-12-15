@@ -81,8 +81,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
     () => {
       const heroMetrics = [
         "libPct", "medianIncome", "avgIncome", "femaleLIBPct",
-        "gapAdoptionPct", "fpcMembershipPct", "trainingPct",
-        "avgWEI", "avgResources", "avgProductivity", "offFarmDep",
+        "fpcMembershipPct",
+        "avgResources", "avgProductivity", "offFarmDep",
       ];
       const all = computeAllGroupComparisons(bFiltered, mFiltered, heroMetrics);
       const metrics = heroMetrics;
@@ -118,7 +118,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
   const didResults = useMemo(
     () => computeAllDID(baselineFarmers, midlineFarmers, [
-      "libPct", "medianIncome", "gapAdoptionPct", "avgWEI",
+      "libPct", "medianIncome", "fpcMembershipPct",
     ]),
     [baselineFarmers, midlineFarmers]
   );
