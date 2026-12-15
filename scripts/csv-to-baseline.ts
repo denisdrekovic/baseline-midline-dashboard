@@ -214,8 +214,9 @@ function main() {
       age: num(r.age),
       caste: str(r.caste),
       gender: str(r.gender),
-      lat: num(r.latitude1),
-      lon: num(r.longitude1),
+      // Coordinates rounded to about a kilometre: the repository is public
+      lat: num(r.latitude1) == null ? null : Math.round(num(r.latitude1)! * 100) / 100,
+      lon: num(r.longitude1) == null ? null : Math.round(num(r.longitude1)! * 100) / 100,
       totalFamilyMembers: num(r.total_family_members),
       totalAcre: num(r.total_acre),
       farmSizeCategory: str(r.Farm_size_category),
