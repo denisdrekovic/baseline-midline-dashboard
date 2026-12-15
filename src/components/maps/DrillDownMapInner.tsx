@@ -384,7 +384,7 @@ const METRIC_CONFIGS: Record<MapMetric, MetricConfig> = {
     valueFn: (r) => Math.min(r.avgIncome / 50, 100), // normalize to 0-100 for bubble sizing
     farmerDotPositive: "#00A17D",
     farmerDotNegative: "#910D63",
-    farmerClassifyFn: (f) => (f.totalNetIncomeUsd ?? 0) >= 4933.50,
+    farmerClassifyFn: (f) => f.aboveLIB === "Yes",
     legendLarger: "Higher avg income",
     legendSmaller: "Lower avg income",
     legendFooter: "Avg Net Income",
@@ -1041,10 +1041,14 @@ export default function DrillDownMapInner({
   const { theme } = useTheme();
   const { mapMetric, viewMode } = useDashboardLayout();
   const { getRound, activeRound } = useData();
-  // The benchmark the legend quotes follows the active round (2024: $4,934; 2026 midline: provisional $5,997).
+  // The benchmark the legend quotes follows the active round (2024: Anker USD 4,980 for six; 2026: LIB study INR 433,504 for six).
   const roundDef = getRoundDef(activeRound);
-  const libLabel = `$${Math.round(roundDef?.libUsd ?? 4933.5).toLocaleString()}${roundDef?.libProvisional ? " provisional" : ""}`;
-  const libPcLabel = `$${Math.round(roundDef?.libPerCapitaUsd ?? 830).toLocaleString()}`;
+  const libLabel = roundDef?.libInr
+    ? `INR ${Math.round(roundDef.libInr).toLocaleString()} (USD ${Math.round(roundDef.libUsd).toLocaleString()})`
+    : `$${Math.round(roundDef?.libUsd ?? 4980).toLocaleString()}`;
+  const libPcLabel = roundDef?.libInr
+    ? `INR ${Math.round(roundDef.libInr / 6).toLocaleString()}`
+    : `$${Math.round(roundDef?.libPerCapitaUsd ?? 830).toLocaleString()}`;
   const { farmerYieldMap } = useCropStats();
   const isComparative = viewMode === "comparative";
   const [mapStyle, setMapStyle] = useState<"admin" | "satellite">("admin");

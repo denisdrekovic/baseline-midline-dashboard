@@ -85,7 +85,7 @@ export default function LoginScreen() {
                 fontFamily: "var(--font-sans, 'Source Sans 3', sans-serif)",
               }}
             >
-              Baseline Agricultural Analytics
+              Living income analytics, 2024 baseline and 2026 midline
             </p>
           </div>
 

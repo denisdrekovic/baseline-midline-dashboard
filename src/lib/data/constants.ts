@@ -65,17 +65,17 @@ export const TILE_URL =
 export const TILE_ATTRIBUTION =
   '&copy; Esri, Maxar, Earthstar Geographics';
 
-// Dark tile
+// Dark tile (Esri Dark Gray Canvas; the CARTO basemaps now require an API key)
 export const TILE_URL_DARK =
-  "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 export const TILE_ATTRIBUTION_DARK =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
-// Administrative / light tile (CARTO Positron — clean, shows labels & boundaries)
+// Administrative / light tile (Esri Light Gray Canvas: clean, shows labels and boundaries)
 export const TILE_URL_ADMIN =
-  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 export const TILE_ATTRIBUTION_ADMIN =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  '&copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 
 export const GENDER_COLORS = {
   Male: "#007BFF",

@@ -33,7 +33,7 @@ export interface RoundDef {
   libSource: string;
   /** Where the round's records come from */
   source: string;
-  /** True while the round's benchmark is a provisional figure */
+  /** True while the round's benchmark is a provisional figure (no round carries one since 2 December 2026) */
   libProvisional?: boolean;
 }
 

@@ -171,7 +171,7 @@ export default function HelpPage() {
 
       {/* Version info */}
       <div className="mt-6 text-center text-[10px] text-[var(--text-tertiary)]">
-        Shubh Samriddhi Baseline Dashboard v1.0 &mdash; Built with Next.js
+        Shubh Samriddhi Living Income Dashboard &mdash; 2024 baseline and 2026 midline (final household file of 2 December 2026) &mdash; Built with Next.js
       </div>
     </div>
   );

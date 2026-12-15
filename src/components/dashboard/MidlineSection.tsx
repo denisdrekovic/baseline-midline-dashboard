@@ -5,7 +5,7 @@ import { Target, Sprout, Wrench, Landmark, Heart, Droplets, Scale } from "lucide
 import type { Farmer, MidlineExtras } from "@/lib/data/types";
 import { PROJECT_COLORS, PROJECT_SHORT, GENDER_COLORS } from "@/lib/data/constants";
 import { getRoundDef } from "@/lib/data/round-config";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatNumber } from "@/lib/utils/formatters";
 import { median } from "@/lib/utils/statistics";
 import { useMidlineExtras } from "@/hooks/useMidlineExtras";
 import {
@@ -19,9 +19,10 @@ import {
 
 /**
  * What the 2026 midline measured that the 2024 baseline did not. Every number
- * here comes from the Heurista export's calculated variables (see
+ * here comes from the analyst's final household file of 2 December 2026 (see
  * docs/MIDLINE-DATA-2026.md); nothing is modelled.
  */
+const ARMS = ["T-1", "T-2", "Control-T1", "Control-T2"] as const;
 
 interface Props {
   data: Farmer[];
@@ -72,12 +73,12 @@ export default function MidlineSection({ data }: Props) {
   const sample = useMemo(() => {
     if (!rows.length) return null;
     const panel = rows.filter((f) => f.midline.panel).length;
-    const armCounts = ["T-1", "T-2", "Control-T1type", "Control-T2type"].map((arm) => ({
+    const armCounts = ARMS.map((arm) => ({
       name: arm,
       value: rows.filter((f) => f.midline.arm === arm).length,
       color: arm.startsWith("Control") ? PROJECT_COLORS.Control : PROJECT_COLORS[arm as "T-1" | "T-2"],
     }));
-    const history = ["Yes, joined in 2017–18", "Yes, joined in 2024 or after", "None"].map((h, i) => ({
+    const history = ["Yes, joined in 2017-18", "Yes, joined in 2024 or after", "None"].map((h, i) => ({
       name: h.replace("Yes, joined in ", "Joined "),
       value: rows.filter((f) => f.midline.programmeHistory === h).length,
       color: ["#007BFF", "#6F42C1", "#FFB703"][i],
@@ -88,9 +89,75 @@ export default function MidlineSection({ data }: Props) {
       analysisSample: rows.filter((f) => f.midline.inAnalysisSample).length,
       suspect: rows.filter((f) => f.midline.qualityStatus === "suspect").length,
       incomplete: rows.filter((f) => f.midline.incomeIncomplete).length,
+      negative: rows.filter((f) => f.midline.negativeIncome).length,
       womenModule: rows.filter((f) => f.midline.women != null).length,
       armCounts,
       history,
+      armRows: ARMS.map((arm) => {
+        const grp = rows.filter((f) => f.midline.arm === arm);
+        const inc = grp.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null);
+        const rate = round?.usdPerInr ?? 0.01047;
+        return {
+          Arm: arm,
+          Households: grp.length,
+          Panel: grp.filter((f) => f.midline.panel).length,
+          "Mean net income (INR)": inc.length ? formatNumber(Math.round(inc.reduce((a, b) => a + b, 0) / inc.length / rate)) : "N/A",
+          "Median net income (INR)": inc.length ? formatNumber(Math.round(median(inc) / rate)) : "N/A",
+          "At/above LIB (%)": grp.length ? +((grp.filter((f) => f.aboveLIB === "Yes").length / grp.length) * 100).toFixed(1) : 0,
+        };
+      }),
+    };
+  }, [rows, round]);
+
+  const panelChange = useMemo(() => {
+    const p = rows.filter((f) => f.midline.panel && f.midline.baseline2024);
+    if (!p.length) return null;
+    const rate = round?.usdPerInr ?? 0.01047;
+    const b = (f: WithMidline) => f.midline.baseline2024!;
+    const changes = p.map((f) => b(f).changeNetIncomeInr).filter((v): v is number => v != null);
+    const inc2026 = p.map((f) => f.totalNetIncomeUsd).filter((v): v is number => v != null).map((v) => v / rate);
+    const inc2024 = p.map((f) => b(f).netIncomeInr).filter((v): v is number => v != null);
+    return {
+      households: p.length,
+      improved: pct(p, (f) => b(f).incomeImproved === 1),
+      medianChangeInr: changes.length ? median(changes) : 0,
+      median2024Inr: inc2024.length ? median(inc2024) : 0,
+      median2026Inr: inc2026.length ? median(inc2026) : 0,
+      above2024: pct(p, (f) => b(f).aboveLib === 1),
+      above2026: pct(p, (f) => f.aboveLIB === "Yes"),
+      byGroupRows: [
+        byGroup(p, "Income higher than in 2024, in rupees (%)", (f) => b(f).incomeImproved, "share"),
+        byGroup(p, "At/above LIB in 2024, as reported (%)", (f) => b(f).aboveLib, "share"),
+        byGroup(p, "At/above LIB in 2026, LIB study (%)", (f) => (f.aboveLIB === "Yes" ? 1 : 0), "share"),
+      ],
+    };
+  }, [rows, round]);
+
+  const commonCore = useMemo(() => {
+    if (!rows.length) return null;
+    const cc = (f: WithMidline) => f.midline.practices.commonCore;
+    const growers = (k: "mint" | "rice" | "potato" | "mustard") =>
+      rows.filter((f) => ((k === "mint" ? f.midline.mint.acre : f.midline.crops[`${k}Acre` as "riceAcre" | "potatoAcre" | "mustardAcre"]) ?? 0) > 0);
+    return {
+      bars: [
+        { name: "GAP adoption, mint (>= half of 17 practices)", value: share(growers("mint"), (m) => m.practices.commonCore.gapAdoptMint), color: "#00A17D" },
+        { name: "GAP adoption, potato", value: share(growers("potato"), (m) => m.practices.commonCore.gapAdoptPotato), color: "#219EBC" },
+        { name: "GAP adoption, rice", value: share(growers("rice"), (m) => m.practices.commonCore.gapAdoptRice), color: "#007BFF" },
+        { name: "GAP adoption, mustard", value: share(growers("mustard"), (m) => m.practices.commonCore.gapAdoptMustard), color: "#6F42C1" },
+        { name: "Input utilisation (>= 5 of 9 inputs)", value: share(rows, (m) => m.practices.commonCore.inputUtilisation), color: "#FFB703" },
+        { name: "Financial services use (>= 1 of 8)", value: share(rows, (m) => m.practices.commonCore.financialServicesUse), color: "#FB8500" },
+        { name: "Can state farm profit or loss", value: share(rows, (m) => m.practices.commonCore.profitCalculation), color: "#00CCCC" },
+        { name: "Off-farm income-generating activity", value: share(rows, (m) => m.practices.commonCore.igaParticipation), color: "#8338EC" },
+        { name: "Member of any community group", value: share(rows, (m) => m.groups.any), color: "#3A86FF" },
+      ].map((d) => ({ ...d, value: +d.value.toFixed(1) })),
+      byGroupRows: [
+        byGroup(rows, "GAP adoption, mint (%)", (f) => cc(f).gapAdoptMint, "share"),
+        byGroup(rows, "Input utilisation (%)", (f) => cc(f).inputUtilisation, "share"),
+        byGroup(rows, "Financial services use (%)", (f) => cc(f).financialServicesUse, "share"),
+        byGroup(rows, "Profit calculation (%)", (f) => cc(f).profitCalculation, "share"),
+        byGroup(rows, "Off-farm IGA participation (%)", (f) => cc(f).igaParticipation, "share"),
+        byGroup(rows, "IGA share of gross income (median)", (f) => cc(f).igaIncomeShare, "median"),
+      ],
     };
   }, [rows]);
 
@@ -219,21 +286,27 @@ export default function MidlineSection({ data }: Props) {
 
   const lib = useMemo(() => {
     if (!rows.length) return null;
-    const provisional = pct(rows, (f) => f.aboveLIB === "Yes");
+    const headline = pct(rows, (f) => f.aboveLIB === "Yes");
+    const flat = share(rows, (m) => m.aboveLibFlat);
     const constant2024 = share(rows, (m) => m.aboveLibConstant2024);
-    const household6 = share(rows, (m) => m.aboveLibHousehold6);
-    const gaps = rows.filter((f) => f.aboveLIB !== "Yes").map((f) => f.midline.libGapUsd).filter((v): v is number => v != null && v > 0);
+    const adjusted2022 = share(rows, (m) => m.aboveLib2022Adjusted);
+    const provisional2026 = share(rows, (m) => m.aboveLibProvisional2026);
+    const gaps = rows.filter((f) => f.aboveLIB !== "Yes").map((f) => f.midline.libGapInr).filter((v): v is number => v != null && v > 0);
     return {
-      provisional,
+      headline,
+      flat,
       constant2024,
-      household6,
-      medianGap: gaps.length ? median(gaps) : 0,
-      medianHouseholdLib: median(rows.map((f) => f.midline.libHouseholdUsd).filter((v): v is number => v != null)),
+      adjusted2022,
+      provisional2026,
+      medianGapInr: gaps.length ? median(gaps) : 0,
+      medianHouseholdLibInr: median(rows.map((f) => f.midline.libHouseholdInr).filter((v): v is number => v != null)),
       byGroupRows: [
-        byGroup(rows, "Above provisional 2026 LIB, household size (%)", (f) => (f.aboveLIB === "Yes" ? 1 : 0), "share"),
-        byGroup(rows, "Above the 2024 LIB held constant (%)", (f) => f.midline.aboveLibConstant2024, "share"),
-        byGroup(rows, "Above 6-person 2026 LIB, $5,996 (%)", (f) => f.midline.aboveLibHousehold6, "share"),
-        byGroup(rows, "Median LIB gap of those below (USD)", (f) => (f.aboveLIB === "Yes" ? null : f.midline.libGapUsd), "median"),
+        byGroup(rows, "LIB study 2026, own household size (%)", (f) => (f.aboveLIB === "Yes" ? 1 : 0), "share"),
+        byGroup(rows, "LIB study 2026, flat INR 433,504 (%)", (f) => f.midline.aboveLibFlat, "share"),
+        byGroup(rows, "2024 benchmark held constant, by size (%)", (f) => f.midline.aboveLibConstant2024, "share"),
+        byGroup(rows, "2022 benchmark at 2026 prices, by size (%)", (f) => f.midline.aboveLib2022Adjusted, "share"),
+        byGroup(rows, "Provisional 2026 figure used before 2 Dec (%)", (f) => f.midline.aboveLibProvisional2026, "share"),
+        byGroup(rows, "Median gap of those below (INR)", (f) => (f.aboveLIB === "Yes" ? null : f.midline.libGapInr), "median"),
       ],
     };
   }, [rows]);
@@ -262,9 +335,14 @@ export default function MidlineSection({ data }: Props) {
     <div className="space-y-3">
       <div className="brand-card rounded-2xl p-4 text-[10px] text-[var(--text-tertiary)] leading-relaxed">
         <span className="font-semibold text-[var(--text-secondary)]">This tab always shows the 2026 midline, whichever round is selected.</span>{" "}
-        <span className="font-semibold text-[var(--text-secondary)]">Source.</span> {round?.source}. Values are the analyst&apos;s calculated variables from the Heurista
-        &quot;Final data analysis&quot; workspace, computed per household exactly as Heurista&apos;s Statistics computes them (USD at {" "}
-        0.01047 per INR). Households interviewed at the 2024 baseline keep their baseline id, so panel comparisons join by id.
+        <span className="font-semibold text-[var(--text-secondary)]">Source.</span> {round?.source}. Every value is the analyst&apos;s own variable from that file,
+        the one the midline report uses, so the dashboard and the report agree without recalculation (USD at 0.01047 per INR). Households interviewed at the
+        2024 baseline keep their baseline id, so panel comparisons join by id.{" "}
+        <span className="font-semibold text-[var(--text-secondary)]">Data status.</span> All {formatNumber(rows.length)} interviews are in the report&apos;s analysis sample.
+        The analyst&apos;s cleaning rules of 19 to 28 October 2026 (outlier caps on yields and costs, land rent and livestock rules, PDS rations valued as income,
+        wheat call-backs) are applied to every household; {sample ? formatNumber(sample.suspect) : "731"} interviews still carry the survey platform&apos;s automated
+        &quot;suspect&quot; flag, which the analyst reviewed through those rules rather than record by record, {sample ? formatNumber(sample.incomplete) : "27"} are missing an income
+        component and {sample ? formatNumber(sample.negative) : "23"} report a negative net income (reviewed household by household and kept).
       </div>
 
       <Section id="midline-sample" title="Sample and Linkage" icon={<Target size={14} />} description="Who was interviewed in 2026 and how the sample links to the 2024 baseline" expandable
@@ -287,6 +365,18 @@ export default function MidlineSection({ data }: Props) {
               <StatRow label="Flagged suspect (QC)" value={formatNumber(sample.suspect)} color="#FB8500" />
               <StatRow label="Income incomplete" value={formatNumber(sample.incomplete)} color="#FB8500" />
             </div>
+            <SubChart title="By analysis arm (the codebook's check numbers)" tableData={sample.armRows}>
+              <div className="overflow-x-auto px-1">
+                <table className="w-full text-[9px] text-[var(--text-secondary)]">
+                  <thead><tr className="text-[var(--text-tertiary)]"><th className="text-left py-0.5">Arm</th><th className="text-right">HH</th><th className="text-right">Panel</th><th className="text-right">Median INR</th><th className="text-right">At/above LIB</th></tr></thead>
+                  <tbody>
+                    {sample.armRows.map((r) => (
+                      <tr key={r.Arm}><td className="py-0.5">{r.Arm}</td><td className="text-right">{formatNumber(r.Households)}</td><td className="text-right">{formatNumber(r.Panel)}</td><td className="text-right">{r["Median net income (INR)"]}</td><td className="text-right">{r["At/above LIB (%)"]}%</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SubChart>
             <SubChart title="Analysis arms" tableData={sample.armCounts.map((d) => ({ Arm: d.name, Households: d.value }))}
               expandedContent={<MiniColorBarChart data={sample.armCounts} height={280} tooltipTitle="Households" tooltipUnit="households" />}>
               <MiniColorBarChart data={sample.armCounts} height={120} tooltipTitle="Households" tooltipUnit="households" />
@@ -396,27 +486,62 @@ export default function MidlineSection({ data }: Props) {
         )}
       </Section>
 
-      <Section id="midline-lib" title="Living Income, Three Readings" icon={<Scale size={14} />} description="The same 2026 incomes against the PROVISIONAL 2026 benchmark scaled to household size, the 2024 benchmark held constant, and the flat six-person benchmark. The 2026 figure is provisional until the Anker study for Barabanki and Sitapur reports." expandable tableData={lib ? groupTable(lib.byGroupRows) : []}>
+      <Section id="midline-lib" title="Living Income Readings" icon={<Scale size={14} />} description="The same 2026 incomes against the LIB study 2026 benchmark (INR 433,504 a year for a six-person household, scaled to each household's size), the headline the midline report uses, and four sensitivity readings." expandable tableData={lib ? groupTable(lib.byGroupRows) : []}>
         {lib && (
           <>
             <div className="grid grid-cols-2 gap-x-4 px-1">
-              <StatRow label="Above provisional 2026 LIB" value={pctFmt(lib.provisional)} color="#FFB703" sub="household size adjusted" />
-              <StatRow label="Above 2024 LIB held constant" value={pctFmt(lib.constant2024)} color="#00A17D" sub="$5,439/yr for 6, by size" />
-              <StatRow label="Above flat $5,996 (6 persons)" value={pctFmt(lib.household6)} sub="every household vs $5,996/yr" />
-              <StatRow label="Median gap of those below" value={formatUSD(lib.medianGap)} color="#FB8500" />
-              <StatRow label="Median household benchmark" value={formatUSD(lib.medianHouseholdLib)} sub="2026, by size" />
+              <StatRow label="At/above LIB study 2026 (headline)" value={pctFmt(lib.headline)} color="#00A17D" sub="INR 433,504 for six, by household size" />
+              <StatRow label="Flat INR 433,504, any size" value={pctFmt(lib.flat)} sub="sensitivity" />
+              <StatRow label="2024 benchmark held constant" value={pctFmt(lib.constant2024)} sub="USD 5,439 for six, by size" />
+              <StatRow label="2022 benchmark at 2026 prices" value={pctFmt(lib.adjusted2022)} sub="INR 494,270 for six, by size" />
+              <StatRow label="Provisional figure used before 2 Dec" value={pctFmt(lib.provisional2026)} color="#FFB703" sub="USD 5,996 for six, by size" />
+              <StatRow label="Median gap of those below" value={`INR ${formatNumber(Math.round(lib.medianGapInr))}`} color="#FB8500" />
+              <StatRow label="Median household benchmark" value={`INR ${formatNumber(Math.round(lib.medianHouseholdLibInr))}`} sub="2026, by size" />
             </div>
             <SubChart title="Share above the benchmark, by group (%)" tableData={groupTable(lib.byGroupRows)}
-              expandedContent={<MiniGroupedBarChart data={lib.byGroupRows} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Living income readings" />}>
+              expandedContent={<MiniGroupedBarChart data={lib.byGroupRows.slice(0, 5)} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Living income readings" />}>
               <MiniGroupedBarChart data={lib.byGroupRows.slice(0, 3)} keys={GROUP_KEYS} nameKey="category" height={140} tooltipTitle="% above benchmark" tooltipFormatter={pctFmt} />
             </SubChart>
             <p className="text-[9px] text-[var(--text-tertiary)] leading-relaxed px-1">
-              The dashboard&apos;s Above LIB flag for 2026 uses the provisional benchmark scaled to household size, the same rule the
-              2024 file used. The 2026 benchmark is provisional until the Anker living income study for Barabanki and Sitapur reports.
+              The Above LIB flag everywhere in the dashboard for 2026 is the headline reading: the LIB study 2026 figure at October 2026 prices, divided by six and
+              multiplied by the household&apos;s size, with no deflation to the recall window (codebook rule of 10 November 2026). The 2024 flag uses the nominal
+              Anker benchmark (USD 4,980 for six) scaled the same way; the 2024 report quotes a flat USD 5,439.
             </p>
           </>
         )}
       </Section>
+
+      {panelChange && (
+        <Section id="midline-panel" title="Panel: Change Since 2024" icon={<Target size={14} />} description={`The ${formatNumber(panelChange.households)} households interviewed in both rounds, each read against its own 2024 record in the final file. The 2026 income measure is broader (value of all output, itemised costs, PDS rations), so part of the rise is definitional.`} expandable
+          tableData={groupTable(panelChange.byGroupRows)}>
+          <div className="grid grid-cols-2 gap-x-4 px-1">
+            <StatRow label="Income higher than in 2024" value={pctFmt(panelChange.improved)} color="#00A17D" sub="in rupees, same household" />
+            <StatRow label="Median change in net income" value={`INR ${formatNumber(Math.round(panelChange.medianChangeInr))}`} sub="2026 minus 2024" />
+            <StatRow label="Median net income 2024" value={`INR ${formatNumber(Math.round(panelChange.median2024Inr))}`} sub="baseline rupees" />
+            <StatRow label="Median net income 2026" value={`INR ${formatNumber(Math.round(panelChange.median2026Inr))}`} />
+            <StatRow label="At/above LIB in 2024" value={pctFmt(panelChange.above2024)} sub="as reported, USD 5,439 flat" />
+            <StatRow label="At/above LIB in 2026" value={pctFmt(panelChange.above2026)} color="#00A17D" sub="LIB study, by size" />
+          </div>
+          <SubChart title="By study group" tableData={groupTable(panelChange.byGroupRows)}
+            expandedContent={<MiniGroupedBarChart data={panelChange.byGroupRows} keys={GROUP_KEYS} nameKey="category" height={300} tooltipTitle="Panel change" tooltipFormatter={pctFmt} />}>
+            <MiniGroupedBarChart data={panelChange.byGroupRows} keys={GROUP_KEYS} nameKey="category" height={140} tooltipTitle="Panel change" tooltipFormatter={pctFmt} />
+          </SubChart>
+        </Section>
+      )}
+
+      {commonCore && (
+        <Section id="midline-common-core" title="Mars Common Core Indicators" icon={<Wrench size={14} />} description="The survey-based Common Core indicators as the final file computes them. Adoption and utilisation thresholds are the codebook's placeholders (half of the practice list, 5 of 9 inputs, 1 of 8 services) pending Mars's definitions; sourcing-volume indicators need programme and buyer records, not the survey." expandable
+          tableData={groupTable(commonCore.byGroupRows)}>
+          <SubChart title="Share of households (%)" tableData={commonCore.bars.map((d) => ({ Indicator: d.name, "%": d.value }))}
+            expandedContent={<MiniColorBarChart data={commonCore.bars} height={320} tooltipTitle="Households" tooltipUnit="%" />}>
+            <MiniColorBarChart data={commonCore.bars} height={190} tooltipTitle="Households" tooltipUnit="%" />
+          </SubChart>
+          <SubChart title="By study group" tableData={groupTable(commonCore.byGroupRows)}
+            expandedContent={<MiniGroupedBarChart data={commonCore.byGroupRows} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Common Core" />}>
+            <MiniGroupedBarChart data={commonCore.byGroupRows.slice(0, 5)} keys={GROUP_KEYS} nameKey="category" height={150} tooltipTitle="Common Core" tooltipFormatter={pctFmt} />
+          </SubChart>
+        </Section>
+      )}
     </div>
   );
 }
