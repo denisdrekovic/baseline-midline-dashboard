@@ -28,6 +28,20 @@ const GROUP_COLORS: Record<string, string> = {
   "T-2": "#6F42C1",
   Control: "#FFB703",
 };
+const YIELD_UNIT: Record<string, string> = {
+  mint: "kg/acre",
+  rice: "q/acre",
+  potato: "q/acre",
+  wheat: "q/acre",
+  mustard: "q/acre",
+};
+const MINT_YIELD_CAVEAT = "Mint yield: 2024 litres of oil per acre, 2026 kilograms; about 0.90 kg per litre, unconfirmed, so read the gap not the level.";
+const MONEY_BASIS = "Money is USD at each round's market rate (0.012 in 2024, 0.01047 in 2026), shown in the display currency at the same rate.";
+
+/** Wheat area and yield were dropped from the 2026 instrument */
+function noMidlineValue(crop: string): string {
+  return crop === "wheat" ? "not asked in 2026" : "N/A";
+}
 
 /* ── helpers ── */
 function safeMean(arr: number[]): number {
@@ -101,7 +115,10 @@ interface CropRoundStats {
   avgNetIncome: number;
   medianNetIncome: number;
   totalAcre: number;
-  yieldPerAcre: number;
+  yieldN: number;
+  acreN: number;
+  expensesN: number;
+  netN: number;
 }
 
 function computeCropRecordStats(
@@ -126,7 +143,10 @@ function computeCropRecordStats(
       avgNetIncome: 0,
       medianNetIncome: 0,
       totalAcre: 0,
-      yieldPerAcre: 0,
+      yieldN: 0,
+      acreN: 0,
+      expensesN: 0,
+      netN: 0,
     };
   }
 
@@ -155,7 +175,10 @@ function computeCropRecordStats(
     avgNetIncome: safeMean(netIncomes),
     medianNetIncome: safeMedian(netIncomes),
     totalAcre,
-    yieldPerAcre: avgAcre > 0 && avgYield > 0 ? avgYield / avgAcre : 0,
+    yieldN: yields.length,
+    acreN: acres.length,
+    expensesN: expenses.length,
+    netN: netIncomes.length,
   };
 }
 
@@ -327,6 +350,12 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
     [cropKPIs]
   );
 
+  /* ── acreage rows with an area value in both rounds ── */
+  const acreageRows = useMemo(
+    () => detailedCropStats.filter((c) => c.baseline.acreN > 0 && c.midline.acreN > 0),
+    [detailedCropStats]
+  );
+
   /* ── grower comparison data ── */
   const growerData = useMemo(
     () => cropKPIs.map((c) => ({ name: c.name, Baseline: c.bGrowers, Midline: c.mGrowers })),
@@ -393,30 +422,44 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                 <div className="grid grid-cols-3 gap-1 pt-1 border-t border-[var(--border-primary)]">
                   <div>
                     <div className="text-[8px] text-[var(--text-tertiary)]">Yield/Acre</div>
-                    <div className="text-[10px] font-mono font-semibold text-[var(--text-primary)]">
-                      {fmtN(detail.midline.yieldPerAcre, 0)} kg
-                    </div>
-                    {detail.baseline.yieldPerAcre > 0 && (
-                      <ChangeIndicator
-                        value={detail.midline.yieldPerAcre - detail.baseline.yieldPerAcre}
-                        format="number"
-                        size="sm"
-                        percentChange={pctChange(detail.baseline.yieldPerAcre, detail.midline.yieldPerAcre)}
-                      />
+                    {detail.midline.yieldN > 0 ? (
+                      <>
+                        <div className="text-[10px] font-mono font-semibold text-[var(--text-primary)]">
+                          {fmtN(detail.midline.avgYield, 1)} {YIELD_UNIT[c.crop]}
+                        </div>
+                        {detail.baseline.yieldN > 0 && (
+                          <ChangeIndicator
+                            value={detail.midline.avgYield - detail.baseline.avgYield}
+                            format="index"
+                            size="sm"
+                            percentChange={pctChange(detail.baseline.avgYield, detail.midline.avgYield)}
+                          />
+                        )}
+                        <div className="text-[7px] text-[var(--text-tertiary)] font-mono">n={detail.midline.yieldN}</div>
+                      </>
+                    ) : (
+                      <div className="text-[9px] italic text-[var(--text-tertiary)]">{noMidlineValue(c.crop)}</div>
                     )}
                   </div>
                   <div>
                     <div className="text-[8px] text-[var(--text-tertiary)]">Avg Acre</div>
-                    <div className="text-[10px] font-mono font-semibold text-[var(--text-primary)]">
-                      {fmtN(detail.midline.avgAcre, 2)}
-                    </div>
-                    {detail.baseline.avgAcre > 0 && (
-                      <ChangeIndicator
-                        value={detail.midline.avgAcre - detail.baseline.avgAcre}
-                        format="number"
-                        size="sm"
-                        percentChange={pctChange(detail.baseline.avgAcre, detail.midline.avgAcre)}
-                      />
+                    {detail.midline.acreN > 0 ? (
+                      <>
+                        <div className="text-[10px] font-mono font-semibold text-[var(--text-primary)]">
+                          {fmtN(detail.midline.avgAcre, 2)}
+                        </div>
+                        {detail.baseline.acreN > 0 && (
+                          <ChangeIndicator
+                            value={detail.midline.avgAcre - detail.baseline.avgAcre}
+                            format="index"
+                            size="sm"
+                            percentChange={pctChange(detail.baseline.avgAcre, detail.midline.avgAcre)}
+                          />
+                        )}
+                        <div className="text-[7px] text-[var(--text-tertiary)] font-mono">n={detail.midline.acreN}</div>
+                      </>
+                    ) : (
+                      <div className="text-[9px] italic text-[var(--text-tertiary)]">{noMidlineValue(c.crop)}</div>
                     )}
                   </div>
                   <div>
@@ -432,6 +475,7 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                         size="sm"
                       />
                     )}
+                    <div className="text-[7px] text-[var(--text-tertiary)] font-mono">n={detail.midline.expensesN}</div>
                   </div>
                 </div>
               )}
@@ -465,40 +509,83 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           metric="avg"
         />
         <MethodNote
-          summary="Per-crop net income = gross crop income − crop expenses. Mean of all farmers who grew that crop (non-zero income). PPP-adjusted USD."
+          summary={`Per-crop net income = gross crop income − crop expenses. Mean of all farmers who grew that crop (non-zero income). ${MONEY_BASIS}`}
           caveats={[
             "Income recall is self-reported and may underestimate expenses, inflating net income.",
           ]}
         />
       </ChartContainer>
 
-      {/* ── 3. Yield per Acre Dumbbell (from crop records) ── */}
+      {/* ── 3. Yield per Acre (from crop records) ── */}
       {!cropDataLoading && detailedCropStats.length > 0 && (
         <ChartContainer
           title="Yield per Acre by Crop"
-          subtitle="kg per acre — Baseline → Midline"
+          subtitle="Mean of growers' per-acre yield, each crop in its own unit — Baseline → Midline"
           tableData={detailedCropStats.map((c) => ({
             Crop: c.name,
-            "Baseline (kg/ac)": fmtN(c.baseline.yieldPerAcre, 0),
-            "Midline (kg/ac)": fmtN(c.midline.yieldPerAcre, 0),
-            "Change %": c.baseline.yieldPerAcre > 0
-              ? `${pctChange(c.baseline.yieldPerAcre, c.midline.yieldPerAcre)?.toFixed(1)}%`
+            Unit: YIELD_UNIT[c.crop],
+            Baseline: c.baseline.yieldN > 0 ? fmtN(c.baseline.avgYield, 1) : "N/A",
+            Midline: c.midline.yieldN > 0 ? fmtN(c.midline.avgYield, 1) : noMidlineValue(c.crop),
+            "Change %": c.baseline.yieldN > 0 && c.midline.yieldN > 0
+              ? `${pctChange(c.baseline.avgYield, c.midline.avgYield)?.toFixed(1)}%`
               : "n/a",
+            "Baseline n": c.baseline.yieldN,
+            "Midline n": c.midline.yieldN,
           }))}
         >
-          <DumbbellChart
-            rows={detailedCropStats.map((c) => ({
-              label: c.name,
-              baseline: c.baseline.yieldPerAcre,
-              midline: c.midline.yieldPerAcre,
-              color: c.color,
-            }))}
-            formatter={(v) => `${fmtN(v, 0)} kg/ac`}
-            height={detailedCropStats.length * 44 + 24}
-          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-[9px] font-mono">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)]">
+                  <th className="text-left p-1.5 text-[var(--text-tertiary)] font-semibold">Crop</th>
+                  <th className="text-right p-1.5 text-[var(--text-tertiary)] font-semibold">Baseline</th>
+                  <th className="text-right p-1.5 text-[var(--text-tertiary)] font-semibold">Midline</th>
+                  <th className="text-right p-1.5 text-[var(--text-tertiary)] font-semibold">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detailedCropStats.map((c) => (
+                  <tr key={c.crop} className="border-b border-[var(--border-primary)] border-opacity-50">
+                    <td className="p-1.5">
+                      <div className="font-semibold" style={{ color: c.color }}>{c.name}</div>
+                      <div className="text-[7px] text-[var(--text-tertiary)]">{c.crop === "mint" ? "2024 litres/acre, 2026 kg/acre" : YIELD_UNIT[c.crop]}</div>
+                    </td>
+                    <td className="text-right p-1.5">
+                      <div className="text-[var(--text-secondary)]">{c.baseline.yieldN > 0 ? fmtN(c.baseline.avgYield, 1) : "N/A"}</div>
+                      <div className="text-[7px] text-[var(--text-tertiary)]">n={c.baseline.yieldN}</div>
+                    </td>
+                    <td className="text-right p-1.5">
+                      {c.midline.yieldN > 0 ? (
+                        <>
+                          <div className="font-bold text-[var(--text-primary)]">{fmtN(c.midline.avgYield, 1)}</div>
+                          <div className="text-[7px] text-[var(--text-tertiary)]">n={c.midline.yieldN}</div>
+                        </>
+                      ) : (
+                        <div className="italic text-[var(--text-tertiary)]">{noMidlineValue(c.crop)}</div>
+                      )}
+                    </td>
+                    <td className="text-right p-1.5">
+                      {c.baseline.yieldN > 0 && c.midline.yieldN > 0 ? (
+                        <ChangeIndicator
+                          value={c.midline.avgYield - c.baseline.avgYield}
+                          format="index"
+                          size="sm"
+                          percentChange={pctChange(c.baseline.avgYield, c.midline.avgYield)}
+                        />
+                      ) : (
+                        <span className="text-[var(--text-tertiary)]">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <MethodNote
-            summary="Yield per acre = total yield (kg) ÷ total cultivated acres for growers of each crop. Computed from per-crop survey records."
+            summary={`Mean of each grower's reported per-acre yield: mint in kg/acre, rice, potato and mustard in quintals/acre. n = growers with a yield value. ${MINT_YIELD_CAVEAT}`}
             caveats={[
+              "Units differ by crop, so compare within a row, not across rows.",
+              "Wheat area and yield were not asked in 2026; its net income comparison stands.",
               "Yield recall may be less accurate than formal crop-cut measurements. Seasonal/weather differences between rounds affect comparability.",
             ]}
           />
@@ -515,6 +602,8 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
             "Baseline Expenses": fmt$(c.baseline.avgExpenses, "baseline"),
             "Midline Expenses": fmt$(c.midline.avgExpenses, "midline"),
             "Change": fmtDiff$(c.baseline.avgExpenses, c.midline.avgExpenses),
+            "Baseline n": c.baseline.expensesN,
+            "Midline n": c.midline.expensesN,
           }))}
         >
           <DumbbellChart
@@ -528,8 +617,9 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
             height={detailedCropStats.length * 44 + 24}
           />
           <MethodNote
-            summary="Average expenses per crop per grower (PPP-adjusted USD). Includes input costs, labour, and other crop-specific expenditures."
+            summary={`Average season expenses per crop per grower. Includes input costs, labour, and other crop-specific expenditures. ${MONEY_BASIS}`}
             caveats={[
+              "2024 expenses are gross crop income minus net crop income; the 2024 source recorded cost per bigha, not a season total.",
               "Expenses are often underreported in farmer recall surveys. Rising expenses may indicate increased investment rather than inefficiency.",
             ]}
           />
@@ -543,25 +633,30 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           subtitle="Baseline → Midline"
           tableData={detailedCropStats.map((c) => ({
             Crop: c.name,
-            "Baseline Acres": fmtN(c.baseline.avgAcre, 2),
-            "Midline Acres": fmtN(c.midline.avgAcre, 2),
-            "Change %": c.baseline.avgAcre > 0
+            "Baseline Acres": c.baseline.acreN > 0 ? fmtN(c.baseline.avgAcre, 2) : "N/A",
+            "Midline Acres": c.midline.acreN > 0 ? fmtN(c.midline.avgAcre, 2) : noMidlineValue(c.crop),
+            "Change %": c.baseline.acreN > 0 && c.midline.acreN > 0
               ? `${pctChange(c.baseline.avgAcre, c.midline.avgAcre)?.toFixed(1)}%`
               : "n/a",
+            "Baseline n": c.baseline.acreN,
+            "Midline n": c.midline.acreN,
           }))}
         >
           <DumbbellChart
-            rows={detailedCropStats.map((c) => ({
+            rows={acreageRows.map((c) => ({
               label: c.name,
               baseline: c.baseline.avgAcre,
               midline: c.midline.avgAcre,
               color: c.color,
             }))}
             formatter={(v) => `${fmtN(v, 2)} ac`}
-            height={detailedCropStats.length * 44 + 24}
+            height={acreageRows.length * 44 + 24}
           />
           <MethodNote
-            summary="Average cultivated acreage per grower for each crop. Changes may reflect crop switching, land expansion, or consolidation."
+            summary="Average cultivated acreage per grower for each crop; n = growers with an area value. Changes may reflect crop switching, land expansion, or consolidation."
+            caveats={acreageRows.length < detailedCropStats.length
+              ? ["Wheat area was not asked in 2026, so wheat has no bar."]
+              : undefined}
           />
         </ChartContainer>
       )}
@@ -755,8 +850,8 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           tableData={detailedCropStats.flatMap((c) => [
             { Crop: c.name, Metric: "Avg Net Income", Baseline: fmt$(c.baseline.avgNetIncome, "baseline"), Midline: fmt$(c.midline.avgNetIncome, "midline"), Change: fmtDiff$(c.baseline.avgNetIncome, c.midline.avgNetIncome) },
             { Crop: c.name, Metric: "Median Income", Baseline: fmt$(c.baseline.medianNetIncome, "baseline"), Midline: fmt$(c.midline.medianNetIncome, "midline"), Change: fmtDiff$(c.baseline.medianNetIncome, c.midline.medianNetIncome) },
-            { Crop: c.name, Metric: "Yield/Acre", Baseline: fmtN(c.baseline.yieldPerAcre, 0), Midline: fmtN(c.midline.yieldPerAcre, 0), Change: `${pctChange(c.baseline.yieldPerAcre, c.midline.yieldPerAcre)?.toFixed(1) ?? "n/a"}%` },
-            { Crop: c.name, Metric: "Avg Acreage", Baseline: fmtN(c.baseline.avgAcre, 2), Midline: fmtN(c.midline.avgAcre, 2), Change: fmtN(c.midline.avgAcre - c.baseline.avgAcre, 2) },
+            { Crop: c.name, Metric: `Yield/Acre (${YIELD_UNIT[c.crop]})`, Baseline: c.baseline.yieldN > 0 ? fmtN(c.baseline.avgYield, 1) : "N/A", Midline: c.midline.yieldN > 0 ? fmtN(c.midline.avgYield, 1) : noMidlineValue(c.crop), Change: c.baseline.yieldN > 0 && c.midline.yieldN > 0 ? `${pctChange(c.baseline.avgYield, c.midline.avgYield)?.toFixed(1) ?? "n/a"}%` : "n/a" },
+            { Crop: c.name, Metric: "Avg Acreage", Baseline: c.baseline.acreN > 0 ? fmtN(c.baseline.avgAcre, 2) : "N/A", Midline: c.midline.acreN > 0 ? fmtN(c.midline.avgAcre, 2) : noMidlineValue(c.crop), Change: c.baseline.acreN > 0 && c.midline.acreN > 0 ? fmtN(c.midline.avgAcre - c.baseline.avgAcre, 2) : "n/a" },
             { Crop: c.name, Metric: "Avg Expenses", Baseline: fmt$(c.baseline.avgExpenses, "baseline"), Midline: fmt$(c.midline.avgExpenses, "midline"), Change: fmtDiff$(c.baseline.avgExpenses, c.midline.avgExpenses) },
             { Crop: c.name, Metric: "Growers", Baseline: `${c.baseline.growers}`, Midline: `${c.midline.growers}`, Change: `${c.midline.growers - c.baseline.growers}` },
           ])}
@@ -780,20 +875,20 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                   pctChange: c.baseline.medianNetIncome ? moneyPctChange(c.baseline.medianNetIncome, c.midline.medianNetIncome) : null,
                   format: "currency" as const, higherIsBetter: true,
                 },
-                {
-                  key: "yieldPerAcre", label: "Yield / Acre",
-                  baseline: c.baseline.yieldPerAcre, midline: c.midline.yieldPerAcre,
-                  change: c.midline.yieldPerAcre - c.baseline.yieldPerAcre,
-                  pctChange: pctChange(c.baseline.yieldPerAcre, c.midline.yieldPerAcre) ?? null,
-                  format: "weight" as const, higherIsBetter: true,
-                },
-                {
+                ...(c.baseline.yieldN > 0 && c.midline.yieldN > 0 ? [{
+                  key: "yieldPerAcre", label: "Yield/acre (mint kg, others q)",
+                  baseline: c.baseline.avgYield, midline: c.midline.avgYield,
+                  change: c.midline.avgYield - c.baseline.avgYield,
+                  pctChange: pctChange(c.baseline.avgYield, c.midline.avgYield) ?? null,
+                  format: "number" as const, higherIsBetter: true,
+                }] : []),
+                ...(c.baseline.acreN > 0 && c.midline.acreN > 0 ? [{
                   key: "avgAcreage", label: "Avg Acreage",
                   baseline: c.baseline.avgAcre, midline: c.midline.avgAcre,
                   change: c.midline.avgAcre - c.baseline.avgAcre,
                   pctChange: pctChange(c.baseline.avgAcre, c.midline.avgAcre) ?? null,
                   format: "area" as const, higherIsBetter: true,
-                },
+                }] : []),
                 {
                   key: "avgExpenses", label: "Avg Expenses",
                   baseline: toDisplayMoney(c.baseline.avgExpenses, "baseline"), midline: toDisplayMoney(c.midline.avgExpenses, "midline"),
@@ -812,8 +907,9 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
             }))}
           />
           <MethodNote
-            summary="Heatmap matrix: colour intensity encodes % change (midline ÷ baseline − 1). Green = improvement, red = decline (reversed for expenses). Grey = insufficient baseline data."
+            summary="Heatmap matrix: colour intensity encodes % change (midline ÷ baseline − 1). Green = improvement, red = decline (reversed for expenses). Grey = insufficient baseline data; — = not asked in that round."
             caveats={[
+              MINT_YIELD_CAVEAT,
               "Pre-post descriptive comparison — does not control for secular trends, weather, or confounders. The midline report's matched estimates, not these differences, attribute change to the programme.",
             ]}
           />

@@ -108,7 +108,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
     }
     const maxAvgIncome = Math.max(...Object.values(cropAvgs), 1);
 
-    const metrics = ["Growers", "Avg Income", "Avg Profit %", "Participation %"];
+    const metrics = ["Growers", "Avg Net Income", "Avg Profit %", "Participation %"];
     return metrics.map((metric) => {
       const row: { subject: string; [key: string]: number | string } = { subject: metric };
       for (const crop of CROPS) {
@@ -121,7 +121,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
 
         if (metric === "Growers") {
           row[crop] = growers.length;
-        } else if (metric === "Avg Income") {
+        } else if (metric === "Avg Net Income") {
           row[crop] = incomes.length ? Math.round(mean(incomes)) : 0;
         } else if (metric === "Avg Profit %") {
           // Normalized: ratio of avg income to max crop avg income
@@ -219,7 +219,7 @@ export default function CropsSection({ data }: { data: Farmer[] }) {
           accent={CROP_COLORS[activeCrop]}
         />
         <KPICard
-          label="Median Income"
+          label="Median Net Income"
           value={cropKpis.medianIncome}
           formatter={formatUSD}
           icon={<TrendingUp size={16} />}

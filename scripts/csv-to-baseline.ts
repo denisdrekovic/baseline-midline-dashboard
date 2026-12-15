@@ -328,6 +328,7 @@ function main() {
     expensesUsd: string;
     netIncomeUsd: string;
     acreField: string;
+    bighaField: string;
     productivityField: string;
   };
 
@@ -339,6 +340,7 @@ function main() {
       expensesUsd: "mint_expenses_usd",
       netIncomeUsd: "mint_net_income_usd",
       acreField: "total_acre_mint",
+      bighaField: "total_bigha_mint",
       productivityField: "calc_productivity_mint_lit_acre",
     },
     {
@@ -348,6 +350,7 @@ function main() {
       expensesUsd: "rice_expenses_usd",
       netIncomeUsd: "rice_net_income_usd",
       acreField: "total_acre_rice",
+      bighaField: "total_bigha_rice",
       productivityField: "productivity_rice_quintal_acre",
     },
     {
@@ -357,6 +360,7 @@ function main() {
       expensesUsd: "potato_expenses_usd",
       netIncomeUsd: "potato_net_income_usd",
       acreField: "total_acre_potato",
+      bighaField: "total_bigha_potato",
       productivityField: "potato_productivity_quintalacre",
     },
     {
@@ -366,6 +370,7 @@ function main() {
       expensesUsd: "mustard_expenses_usd",
       netIncomeUsd: "mustard_net_income_usd",
       acreField: "total_acre_mustard",
+      bighaField: "total_bigha_mustard",
       productivityField: "productivity_mustard_quintal_acr",
     },
     {
@@ -375,9 +380,27 @@ function main() {
       expensesUsd: "wheat_expenses_usd",
       netIncomeUsd: "wheat_net_income_usd",
       acreField: "total_acre_wheat",
+      bighaField: "total_bigha_wheat",
       productivityField: "productivity_wheat_quintal_acre",
     },
   ];
+
+  // The *_expenses_usd columns hold the cost PER BIGHA (the 2024 instrument asked
+  // cost per bigha), while *_income_usd and *_net_income_usd are season totals.
+  // Season expenses are rebuilt as: (1) per-bigha cost x bigha area when the CSV
+  // carries a bigha-area column; (2) otherwise income - net income, the identity
+  // the analyst's net was computed from (holds for every 2024 record checked);
+  // (3) null when neither is available, never the raw per-bigha figure.
+  const hasColumn = (col: string) => rows.length > 0 && col in rows[0];
+  function seasonExpenses(r: Record<string, string>, cfg: CropConfig): number | null {
+    const perBigha = num(r[cfg.expensesUsd]);
+    const bigha = hasColumn(cfg.bighaField) ? num(r[cfg.bighaField]) : null;
+    if (perBigha != null && bigha != null && bigha > 0) return perBigha * bigha;
+    const income = num(r[cfg.incomeUsd]);
+    const net = num(r[cfg.netIncomeUsd]);
+    if (income != null && net != null) return income - net;
+    return null;
+  }
 
   const cropStatsForAggregates = cropConfigs.map((cfg) => {
     const cropFarmers = rows.filter((r) => r[cfg.farmerFlag] === "1");
@@ -391,7 +414,7 @@ function main() {
       .map((r) => num(r[cfg.acreField]))
       .filter((v): v is number => v != null && v > 0);
     const validExpenses = cropFarmers
-      .map((r) => num(r[cfg.expensesUsd]))
+      .map((r) => seasonExpenses(r, cfg))
       .filter((v): v is number => v != null && v > 0);
 
     return {
@@ -456,7 +479,7 @@ function main() {
         yield: num(r[cfg.productivityField]),
         acre: num(r[cfg.acreField]),
         income: num(r[cfg.incomeUsd]),
-        expenses: num(r[cfg.expensesUsd]),
+        expenses: seasonExpenses(r, cfg),
         netIncome: num(r[cfg.netIncomeUsd]),
         crop: cfg.name,
       }));

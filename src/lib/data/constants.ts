@@ -43,20 +43,32 @@ export const WOMEN_EMPOWERMENT_QUESTIONS = [
   "Buying/selling assets",
   "Economic freedom",
 ];
-/** Items whose wording did not change between 2024 and 2026 (N10 to N13); the other four were
- *  moved to the first person or, for N12, had their scale reversed, so they compare with a caveat. */
+
+/** The same items for narrow axes, in the same order. */
+export const WOMEN_EMPOWERMENT_QUESTIONS_SHORT = [
+  "Crops",
+  "Crop income",
+  "Finances",
+  "Education",
+  "Healthcare",
+  "Community",
+  "Assets",
+  "Econ. freedom",
+];
+
+/** Questionnaire codes of womenQ1 … womenQ8. */
+export const WOMEN_QUESTION_CODES = ["N7", "N8", "N9", "N10", "N11", "N12", "N13", "N14"];
+
+/** Items compared between rounds, N10 to N13 (1-based womenQ indices), on the analyst's instruction.
+ *  N8, N9 and N14 were reworded to the first person in 2026; N7 kept its wording but is omitted too. */
 export const WOMEN_QUESTIONS_UNCHANGED = [4, 5, 6, 7] as const;
 
-/** The 2026 midline asked a different set of eight influence questions (N7 to N14). */
-export const WOMEN_EMPOWERMENT_QUESTIONS_MIDLINE = WOMEN_EMPOWERMENT_QUESTIONS;
+/** Items reworded to the first person in 2026 (N8, N9 and N14; 1-based womenQ indices). */
+export const WOMEN_QUESTIONS_REWORDED = [2, 3, 8] as const;
 
 export function womenQuestionLabels(_round: string): string[] {
   return WOMEN_EMPOWERMENT_QUESTIONS;
 }
-
-/** Baseline question index ↔ midline question index: the same item in both rounds.
- *  Keys and values are 1-based (womenQ1 … womenQ8); only WOMEN_QUESTIONS_UNCHANGED compare without a caveat. */
-export const WOMEN_QUESTION_CROSSWALK: Record<number, number> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 
 export const MAP_CENTER: [number, number] = [26.943, 81.396];
 export const MAP_ZOOM = 10;

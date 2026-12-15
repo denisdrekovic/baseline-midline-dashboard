@@ -110,7 +110,7 @@ export default function MidlineSection({ data }: Props) {
   }, [rows, round]);
 
   const panelChange = useMemo(() => {
-    const p = rows.filter((f) => f.midline.panel && f.midline.baseline2024);
+    const p = rows.filter((f) => f.midline.panel && f.midline.baseline2024 && f.midline.baseline2024.netIncomeInr != null);
     if (!p.length) return null;
     const rate = round?.usdPerInr ?? 0.01047;
     const b = (f: WithMidline) => f.midline.baseline2024!;
@@ -156,7 +156,7 @@ export default function MidlineSection({ data }: Props) {
         byGroup(rows, "Financial services use (%)", (f) => cc(f).financialServicesUse, "share"),
         byGroup(rows, "Profit calculation (%)", (f) => cc(f).profitCalculation, "share"),
         byGroup(rows, "Off-farm IGA participation (%)", (f) => cc(f).igaParticipation, "share"),
-        byGroup(rows, "IGA share of gross income (median)", (f) => cc(f).igaIncomeShare, "median"),
+        byGroup(rows, "IGA share of gross income (median %)", (f) => { const v = cc(f).igaIncomeShare; return v == null ? null : v * 100; }, "median"),
       ],
     };
   }, [rows]);
@@ -305,7 +305,7 @@ export default function MidlineSection({ data }: Props) {
         byGroup(rows, "LIB study 2026, flat INR 433,504 (%)", (f) => f.midline.aboveLibFlat, "share"),
         byGroup(rows, "2024 benchmark held constant, by size (%)", (f) => f.midline.aboveLibConstant2024, "share"),
         byGroup(rows, "2022 benchmark at 2026 prices, by size (%)", (f) => f.midline.aboveLib2022Adjusted, "share"),
-        byGroup(rows, "Provisional 2026 figure used before 2 Dec (%)", (f) => f.midline.aboveLibProvisional2026, "share"),
+        byGroup(rows, "Provisional figure used in the dashboard 1 to 15 Dec (%)", (f) => f.midline.aboveLibProvisional2026, "share"),
         byGroup(rows, "Median gap of those below (INR)", (f) => (f.aboveLIB === "Yes" ? null : f.midline.libGapInr), "median"),
       ],
     };
@@ -338,11 +338,11 @@ export default function MidlineSection({ data }: Props) {
         <span className="font-semibold text-[var(--text-secondary)]">Source.</span> {round?.source}. Every value is the analyst&apos;s own variable from that file,
         the one the midline report uses, so the dashboard and the report agree without recalculation (USD at 0.01047 per INR). Households interviewed at the
         2024 baseline keep their baseline id, so panel comparisons join by id.{" "}
-        <span className="font-semibold text-[var(--text-secondary)]">Data status.</span> All {formatNumber(rows.length)} interviews are in the report&apos;s analysis sample.
+        <span className="font-semibold text-[var(--text-secondary)]">Data status.</span> All {formatNumber(rows.length)} interviews are in the report&apos;s analysis sample (consented, non-test records).
         The analyst&apos;s cleaning rules of 19 to 28 October 2026 (outlier caps on yields and costs, land rent and livestock rules, PDS rations valued as income,
-        wheat call-backs) are applied to every household; {sample ? formatNumber(sample.suspect) : "731"} interviews still carry the survey platform&apos;s automated
-        &quot;suspect&quot; flag, which the analyst reviewed through those rules rather than record by record, {sample ? formatNumber(sample.incomplete) : "27"} are missing an income
-        component and {sample ? formatNumber(sample.negative) : "23"} report a negative net income (reviewed household by household and kept).
+        wheat call-backs) are applied to every household. {sample ? formatNumber(sample.suspect) : "731"} interviews carry Heurista&apos;s automated &quot;suspect&quot;
+        flag, a platform quality status that the analyst&apos;s file does not use; {sample ? formatNumber(sample.incomplete) : "27"} are missing an income component; 48 negative
+        net incomes were reviewed household by household on 26 October and {sample ? formatNumber(sample.negative) : "23"} remain after the land-rent, livestock and ration rules.
       </div>
 
       <Section id="midline-sample" title="Sample and Linkage" icon={<Target size={14} />} description="Who was interviewed in 2026 and how the sample links to the 2024 baseline" expandable
@@ -361,7 +361,7 @@ export default function MidlineSection({ data }: Props) {
               <StatRow label="Households" value={formatNumber(rows.length)} />
               <StatRow label="Panel (kept baseline id)" value={formatNumber(sample.panel)} color="#00A17D" sub="linked by id" />
               <StatRow label="New in 2026" value={formatNumber(sample.newHouseholds)} />
-              <StatRow label="Analysis sample" value={formatNumber(sample.analysisSample)} sub="arm known" />
+              <StatRow label="Analysis sample" value={formatNumber(sample.analysisSample)} sub="consented, non-test records" />
               <StatRow label="Flagged suspect (QC)" value={formatNumber(sample.suspect)} color="#FB8500" />
               <StatRow label="Income incomplete" value={formatNumber(sample.incomplete)} color="#FB8500" />
             </div>
@@ -395,7 +395,7 @@ export default function MidlineSection({ data }: Props) {
             <div className="grid grid-cols-2 gap-x-4 px-1">
               <StatRow label="Median mint yield" value={`${mint.medianYield.toFixed(0)} kg/acre`} color="#00CCCC" />
               <StatRow label="Median oil price" value={`${formatMoneyFromInr(mint.medianPrice, "midline")}/kg`} color="#FFB703" />
-              <StatRow label="Sold any oil to an FPC" value={pctFmt(mint.fpcSellers)} color="#219EBC" />
+              <StatRow label="Sold oil to an FPC" value={pctFmt(mint.fpcSellers)} color="#219EBC" sub="of households that sold oil" />
               <StatRow label="FPC price vs other buyers" value={`${mint.fpcPremium >= 0 ? "+" : ""}${formatMoneyFromInr(mint.fpcPremium, "midline")}/kg`} sub="sold to both" />
             </div>
             <SubChart title="Mint yield by group (kg/acre)" tableData={groupTable(mint.table)}
@@ -450,7 +450,7 @@ export default function MidlineSection({ data }: Props) {
         )}
       </Section>
 
-      <Section id="midline-women" title="Women's Economic Empowerment" icon={<Heart size={14} />} description={`Savings, accounts, enterprise, SHG membership and control of earnings, answered by an adult woman (n = ${women ? formatNumber(women.n) : 0}). Empowerment score: influence questions N7 to N14 answered "equal" or more, 0 to 8. Knowledge: self-rated 1 to 5.`} expandable tableData={women ? groupTable(women.byGroupRows) : []}>
+      <Section id="midline-women" title="Women's Economic Empowerment" icon={<Heart size={14} />} description={`Savings, accounts, enterprise, SHG membership and control of earnings, answered by an adult woman (n = ${women ? formatNumber(women.n) : 0}). Empowerment score, 0 to 8, one point per item on N7 to N14 with equal influence or more (N12 at least somewhat involved, N14 significant or complete freedom). Knowledge: self-rated 1 to 5.`} expandable tableData={women ? groupTable(women.byGroupRows) : []}>
         {women && (
           <>
             <div className="grid grid-cols-2 gap-x-4 px-1">
@@ -494,7 +494,7 @@ export default function MidlineSection({ data }: Props) {
               <StatRow label="Flat INR 433,504, any size" value={pctFmt(lib.flat)} sub="sensitivity" />
               <StatRow label="2024 benchmark held constant" value={pctFmt(lib.constant2024)} sub="USD 5,439 for six, by size" />
               <StatRow label="2022 benchmark at 2026 prices" value={pctFmt(lib.adjusted2022)} sub="INR 494,270 for six, by size" />
-              <StatRow label="Provisional figure used before 2 Dec" value={pctFmt(lib.provisional2026)} color="#FFB703" sub="USD 5,996 for six, by size" />
+              <StatRow label="Provisional figure (dashboard, 1 to 15 Dec)" value={pctFmt(lib.provisional2026)} color="#FFB703" sub="USD 5,996 for six, by size" />
               <StatRow label="Median gap of those below" value={formatMoneyFromInr(lib.medianGapInr, "midline")} color="#FB8500" />
               <StatRow label="Median household benchmark" value={formatMoneyFromInr(lib.medianHouseholdLibInr, "midline")} sub="2026, by size" />
             </div>
@@ -504,22 +504,23 @@ export default function MidlineSection({ data }: Props) {
             </SubChart>
             <p className="text-[9px] text-[var(--text-tertiary)] leading-relaxed px-1">
               The Above LIB flag everywhere in the dashboard for 2026 is the headline reading: the LIB study 2026 figure at October 2026 prices, divided by six and
-              multiplied by the household&apos;s size, with no deflation to the recall window (codebook rule of 10 November 2026). The 2024 flag uses the nominal
-              Anker benchmark (USD 4,980 for six) scaled the same way; the 2024 report quotes a flat USD 5,439.
+              multiplied by the household&apos;s size, with no deflation to the recall window (codebook rule of 10 November 2026). The 2024 flag uses the 2024
+              report&apos;s benchmark (USD 5,439 for six, the October 2022 Anker figure at 2024 prices) scaled the same way, so the dashboard&apos;s 2024 rates
+              (T-1 13.6%, T-2 65.0%, Control 3.3%) are the report&apos;s.
             </p>
           </>
         )}
       </Section>
 
       {panelChange && (
-        <Section id="midline-panel" title="Panel: Change Since 2024" icon={<Target size={14} />} description={`The ${formatNumber(panelChange.households)} households interviewed in both rounds, each read against its own 2024 record in the final file. The 2026 income measure is broader (value of all output, itemised costs, PDS rations), so part of the rise is definitional.`} expandable
+        <Section id="midline-panel" title="Panel: Change Since 2024" icon={<Target size={14} />} description={`The ${formatNumber(panelChange.households)} panel households with a net income in both rounds (one of the 1,013 has no 2024 income), each read against its own 2024 record in the final file. The 2026 income measure is broader (value of all output, itemised costs, PDS rations), so part of the rise is definitional.`} expandable
           tableData={groupTable(panelChange.byGroupRows)}>
           <div className="grid grid-cols-2 gap-x-4 px-1">
             <StatRow label="Income higher than in 2024" value={pctFmt(panelChange.improved)} color="#00A17D" sub="in rupees, same household" />
             <StatRow label="Median change in net income" value={`INR ${formatNumber(Math.round(panelChange.medianChangeInr))}`} sub="2026 minus 2024" />
             <StatRow label="Median net income 2024" value={`INR ${formatNumber(Math.round(panelChange.median2024Inr))}`} sub="baseline rupees" />
             <StatRow label="Median net income 2026" value={`INR ${formatNumber(Math.round(panelChange.median2026Inr))}`} />
-            <StatRow label="At/above LIB in 2024" value={pctFmt(panelChange.above2024)} sub="as reported, USD 5,439 flat" />
+            <StatRow label="At/above LIB in 2024" value={pctFmt(panelChange.above2024)} sub="report rule, USD 5,439 for six by size" />
             <StatRow label="At/above LIB in 2026" value={pctFmt(panelChange.above2026)} color="#00A17D" sub="LIB study, by size" />
           </div>
           <SubChart title="By study group" tableData={groupTable(panelChange.byGroupRows)}

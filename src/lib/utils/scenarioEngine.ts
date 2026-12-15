@@ -41,9 +41,9 @@ const CROP_INCOME_KEYS: Record<string, keyof Farmer> = {
 };
 
 // Living income benchmark for a six-person household, in USD, scaled to each household's size
-// the way both rounds' Above LIB flags are (2024: Anker USD 4,980; 2026: LIB study INR 433,504 = USD 4,538.79).
+// the way both rounds' Above LIB flags are (2024: report benchmark USD 5,439; 2026: LIB study INR 433,504 = USD 4,538.79).
 // The caller passes the active round's figure; the default is the 2024 one.
-const DEFAULT_LIB_FOR_SIX = 4980;
+const DEFAULT_LIB_FOR_SIX = 5439;
 // Both converters write netIncomeDaily = net income / 365 and netIncomeDailyIndividual = that / household size,
 // so their ratio recovers the household size without a separate field.
 function householdSize(f: Farmer): number {

@@ -166,33 +166,19 @@ const METRICS: MetricDef[] = [
     format: "percent",
     higherIsBetter: true,
   },
-  {
-    id: "gapAdoptionPct",
-    label: "Any GAP Practice",
-    extract: (f) =>
-      pct(f.filter((x) => hasGapAdoption(x.practiceAdoption)).length, f.length),
-    format: "percent",
-    higherIsBetter: true,
-  },
+  // GAP adoption and training are not in this list: the 2026 practice list (17 Tanager practices) replaced the
+  // 31 generic 2024 practices and the training question lost its provider, so neither is comparable across rounds.
   {
     id: "fpcMembershipPct",
-    label: "FPC Membership",
+    label: "FPC Membership (membership, not use)",
     extract: (f) =>
       pct(f.filter((x) => isFpcMember(x.fpcMember)).length, f.length),
     format: "percent",
     higherIsBetter: true,
   },
   {
-    id: "trainingPct",
-    label: "Training Participation",
-    extract: (f) =>
-      pct(f.filter((x) => hasTraining(x.trainingParticipation)).length, f.length),
-    format: "percent",
-    higherIsBetter: true,
-  },
-  {
     id: "avgWEI",
-    label: "Women Empowerment Index (same eight topics; four items reworded in 2026)",
+    label: "Women Empowerment Score (0 to 8; 2026 is a new series, N8, N9 and N14 reworded)",
     extract: (f) => {
       const scores = f.map((x) => x.womenEmpowerment).filter((v): v is number => v != null && isFinite(v));
       return avg(scores);
@@ -209,14 +195,14 @@ const METRICS: MetricDef[] = [
   },
   {
     id: "avgProductivity",
-    label: "Productivity Index",
+    label: "Mint Yield Index (2024 litres/acre, 2026 kg/acre; read the gap, not the level)",
     extract: (f) => avg(f.map((x) => x.productivityIndex).filter((v) => isFinite(v))),
     format: "index",
     higherIsBetter: true,
   },
   {
     id: "offFarmDep",
-    label: "Off-Farm Dependency (median share)",
+    label: "Off-Farm Share of Income (median; 2026 adds PDS rations and business income)",
     extract: (f) => {
       const vals = f.map((x) => x.offFarmDependency).filter((v): v is number => v != null && isFinite(v));
       return vals.length ? median(vals) * 100 : 0;
@@ -338,7 +324,7 @@ export function computeAllDID(
   metricIds?: string[]
 ): DIDResult[] {
   const groups: ProjectGroup[] = ["T-1", "T-2"];
-  const ids = metricIds || ["libPct", "medianIncome", "avgIncome", "gapAdoptionPct", "fpcMembershipPct", "avgWEI"];
+  const ids = metricIds || ["libPct", "medianIncome", "avgIncome", "fpcMembershipPct"];
   const results: DIDResult[] = [];
 
   for (const g of groups) {
@@ -413,9 +399,9 @@ export function computeDrivers(
   midlineFarmers: Farmer[]
 ): DriverAnalysis {
   const factors: { name: string; extract: (f: Farmer) => number | null }[] = [
-    { name: "GAP Adoption", extract: (f) => f.practiceAdoption === "Yes" || f.practiceAdoption === "yes" ? 1 : 0 },
-    { name: "FPC Membership", extract: (f) => f.fpcMember === "Yes" || f.fpcMember === "yes" ? 1 : 0 },
-    { name: "Training", extract: (f) => f.trainingParticipation === "Yes" || f.trainingParticipation === "yes" ? 1 : 0 },
+    { name: "GAP Adoption", extract: (f) => (hasGapAdoption(f.practiceAdoption) ? 1 : 0) },
+    { name: "FPC Membership", extract: (f) => (isFpcMember(f.fpcMember) ? 1 : 0) },
+    { name: "Training", extract: (f) => (hasTraining(f.trainingParticipation) ? 1 : 0) },
     { name: "Resources Index", extract: (f) => f.resourcesIndex },
     { name: "Productivity Index", extract: (f) => f.productivityIndex },
     { name: "Women Empowerment", extract: (f) => f.womenEmpowerment },

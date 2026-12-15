@@ -166,6 +166,8 @@ export default function AgroforestrySection({ data }: Props) {
   // Training chart data
   const trainingBarData = useMemo(() => {
     if (!practices) return [];
+    // 2026 asked only whether the household was trained, not by whom
+    if (practices.topTrainings.every((t) => t.name.startsWith("Yes (provider"))) return [];
     return practices.topTrainings.map((t) => ({
       name: t.name.length > 20 ? t.name.slice(0, 18) + "…" : t.name,
       count: t.count,

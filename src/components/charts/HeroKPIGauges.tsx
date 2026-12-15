@@ -46,6 +46,12 @@ function fmtPctChange(pct: number): string {
   if (Math.abs(pct) >= 100) return `${sign}${Math.round(pct)}%`;
   return `${sign}${pct.toFixed(1)}%`;
 }
+/** Share metrics show the change in percentage points; relative change is for money and indices */
+function fmtChange(kpi: { change: number; pctChange: number; format: string }): string {
+  if (kpi.format !== "percent") return fmtPctChange(kpi.pctChange);
+  if (Math.abs(kpi.change) < 0.05) return "0pp";
+  return `${kpi.change > 0 ? "+" : ""}${kpi.change.toFixed(1)}pp`;
+}
 
 function sentiment(pctChange: number, higherIsBetter: boolean): "good" | "bad" | "neutral" {
   const effective = higherIsBetter ? pctChange : -pctChange;
@@ -100,7 +106,7 @@ function HeroCard({ kpi, isHovered, onHover, onLeave }: {
           }}
         >
           {s === "good" ? <TrendingUp size={11} /> : s === "bad" ? <TrendingDown size={11} /> : <Minus size={11} />}
-          {fmtPctChange(kpi.pctChange)}
+          {fmtChange(kpi)}
         </span>
       </div>
 
@@ -137,7 +143,7 @@ function CompactMetric({ kpi }: { kpi: HeroKPI }) {
           }}
         >
           {s === "good" ? <TrendingUp size={9} /> : s === "bad" ? <TrendingDown size={9} /> : <Minus size={9} />}
-          {fmtPctChange(kpi.pctChange)}
+          {fmtChange(kpi)}
         </span>
       </div>
     </div>

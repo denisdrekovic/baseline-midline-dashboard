@@ -33,7 +33,7 @@ export interface RoundDef {
   libSource: string;
   /** Where the round's records come from */
   source: string;
-  /** True while the round's benchmark is a provisional figure (no round carries one since 2 December 2026) */
+  /** True while the round's benchmark is a provisional figure (none since 15 December 2026, when the LIB study figure replaced the provisional USD 5,996) */
   libProvisional?: boolean;
 }
 
@@ -48,11 +48,11 @@ export const ROUNDS: RoundDef[] = [
     dataDir: "rounds/baseline",
     available: true,
     surveyYear: 2024,
-    libUsd: 4980,
-    libInr: 415000,
-    libPerCapitaUsd: 830,
+    libUsd: 5439,
+    libInr: 453250,
+    libPerCapitaUsd: 906.5,
     usdPerInr: 0.012,
-    libSource: "Anker living income benchmark, October 2022 (USD 4,980 for six), scaled by household size; the 2024 report quotes a flat USD 5,439 after CPI",
+    libSource: "Living income benchmark of the 2024 baseline report (USD 5,439 for six, the October 2022 Anker figure at 2024 prices), scaled by household size",
     source: "2024 baseline survey (Datadashboarddata), 2,579 households",
   },
   {

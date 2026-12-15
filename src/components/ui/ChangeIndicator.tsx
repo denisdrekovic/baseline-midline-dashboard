@@ -42,7 +42,8 @@ export default function ChangeIndicator({
     const abs = Math.abs(v);
     switch (format) {
       case "percent":
-        return formatPercent(abs);
+        // a change in a share is a difference in percentage points
+        return `${abs.toFixed(1)}pp`;
       case "currency":
         return formatDisplayMoney(abs);
       case "index":
@@ -70,7 +71,7 @@ export default function ChangeIndicator({
         )
       )}
       <span>{isPositive ? "+" : isNegative ? "−" : ""}{formatValue(value)}</span>
-      {percentChange != null && (
+      {percentChange != null && format !== "percent" && (
         <span className="opacity-70 ml-0.5">
           ({percentChange > 0 ? "+" : ""}{percentChange.toFixed(1)}%)
         </span>

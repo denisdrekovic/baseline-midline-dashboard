@@ -6,6 +6,14 @@ import { formatUSD, formatPercent, toDisplayMoney, moneyCode, moneySymbol, forma
 import { CROP_NAMES, CROP_COLORS, WATERFALL_COLORS } from "@/lib/data/constants";
 import type { Farmer } from "@/lib/data/types";
 import { useCropStats } from "@/hooks/useCropStats";
+
+const YIELD_UNIT: Record<string, string> = {
+  mint: "kg/acre",
+  rice: "q/acre",
+  potato: "q/acre",
+  wheat: "q/acre",
+  mustard: "q/acre",
+};
 import {
   Section,
   SubChart,
@@ -104,7 +112,7 @@ export default function ProductionSection({ data }: Props) {
       count: acres.filter((v) => v >= bin.min && v < bin.max).length,
     }));
 
-    // Income per acre
+    // Gross income per acre (record income is gross; netIncome is the net field)
     const incomePerAcre = stat.avgAcre > 0 ? stat.avgIncome / stat.avgAcre : 0;
 
     // Median net income
@@ -133,6 +141,7 @@ export default function ProductionSection({ data }: Props) {
       .map((cs) => ({
         name: `${cs.name} (${cs.farmerCount})`,
         value: Math.round(cs.avgYield * 10) / 10,
+        unit: YIELD_UNIT[cs.crop],
         color: cs.color,
       }));
   }, [cropStats]);
@@ -154,9 +163,9 @@ export default function ProductionSection({ data }: Props) {
     return cropStats.map((cs) => ({
       Crop: cs.name,
       Farmers: cs.farmerCount,
-      "Avg Yield": isFinite(cs.avgYield) ? cs.avgYield.toFixed(1) : "—",
-      "Avg Acres": isFinite(cs.avgAcre) ? cs.avgAcre.toFixed(2) : "—",
-      "Income/Acre": cs.avgAcre > 0 && isFinite(cs.avgIncome) ? formatUSD(cs.avgIncome / cs.avgAcre) : "—",
+      "Avg Yield": cs.avgYield > 0 ? `${cs.avgYield.toFixed(1)} ${YIELD_UNIT[cs.crop]}` : "—",
+      "Avg Acres": cs.avgAcre > 0 ? cs.avgAcre.toFixed(2) : "—",
+      "Gross Income/Acre": cs.avgAcre > 0 && isFinite(cs.avgIncome) ? formatUSD(cs.avgIncome / cs.avgAcre) : "—",
       "Avg Net Income": isFinite(cs.avgNetIncome) ? formatUSD(cs.avgNetIncome) : "—",
     }));
   }, [cropStats]);
@@ -172,8 +181,8 @@ export default function ProductionSection({ data }: Props) {
     ];
     for (const cs of cropStats) {
       rows.push({ Metric: `${cs.name} — Farmers`, Value: cs.farmerCount });
-      rows.push({ Metric: `${cs.name} — Avg Yield`, Value: isFinite(cs.avgYield) ? cs.avgYield.toFixed(1) : "—" });
-      rows.push({ Metric: `${cs.name} — Avg Acres`, Value: isFinite(cs.avgAcre) ? cs.avgAcre.toFixed(2) : "—" });
+      rows.push({ Metric: `${cs.name} — Avg Yield (${YIELD_UNIT[cs.crop]})`, Value: cs.avgYield > 0 ? cs.avgYield.toFixed(1) : "—" });
+      rows.push({ Metric: `${cs.name} — Avg Acres`, Value: cs.avgAcre > 0 ? cs.avgAcre.toFixed(2) : "—" });
       rows.push({ Metric: `${cs.name} — Avg Net Income (${moneyCode()})`, Value: isFinite(cs.avgNetIncome) ? Math.round(toDisplayMoney(cs.avgNetIncome)) : "—" });
     }
     return rows;
@@ -255,12 +264,12 @@ export default function ProductionSection({ data }: Props) {
               {!cropLoading && yieldBarData.length > 0 && (
                 <SubChart
                   title="Avg Yield per Crop"
-                  tableData={yieldBarData.map((d) => ({ Crop: d.name, "Avg Yield (kg/ac)": d.value }))}
+                  tableData={yieldBarData.map((d) => ({ Crop: d.name, "Avg Yield per acre": d.value, Unit: d.unit }))}
                   expandedContent={
-                    <MiniColorBarChart data={yieldBarData} height={280} tooltipTitle="Crop Yield" tooltipUnit="kg/ac" layout="vertical" />
+                    <MiniColorBarChart data={yieldBarData} height={280} tooltipTitle="Crop Yield (mint kg/acre, others q/acre)" tooltipUnit="/acre" layout="vertical" />
                   }
                 >
-                  <MiniColorBarChart data={yieldBarData} height={110} tooltipTitle="Crop Yield" tooltipUnit="kg/ac" layout="vertical" />
+                  <MiniColorBarChart data={yieldBarData} height={110} tooltipTitle="Crop Yield (mint kg/acre, others q/acre)" tooltipUnit="/acre" layout="vertical" />
                 </SubChart>
               )}
 
@@ -291,8 +300,8 @@ export default function ProductionSection({ data }: Props) {
                             <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Farmers</th>
                             <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Avg Yield</th>
                             <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Avg Acres</th>
-                            <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Income/Acre</th>
-                            <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Net Income</th>
+                            <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Gross Income/Acre</th>
+                            <th className="text-right px-2 py-1.5 font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Avg Net Income</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -305,8 +314,8 @@ export default function ProductionSection({ data }: Props) {
                                 </div>
                               </td>
                               <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{cs.farmerCount.toLocaleString()}</td>
-                              <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{isFinite(cs.avgYield) ? cs.avgYield.toFixed(1) : "—"}</td>
-                              <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{isFinite(cs.avgAcre) ? cs.avgAcre.toFixed(2) : "—"}</td>
+                              <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{cs.avgYield > 0 ? `${cs.avgYield.toFixed(1)} ${YIELD_UNIT[cs.crop]}` : "—"}</td>
+                              <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{cs.avgAcre > 0 ? cs.avgAcre.toFixed(2) : "—"}</td>
                               <td className="text-right px-2 py-1.5 font-mono text-[var(--text-secondary)]">{cs.avgAcre > 0 && isFinite(cs.avgIncome) ? formatUSD(cs.avgIncome / cs.avgAcre) : "—"}</td>
                               <td className="text-right px-2 py-1.5 font-mono font-bold" style={{ color: cs.avgNetIncome >= 0 ? "#00CCCC" : "#FB8500" }}>{formatUSD(cs.avgNetIncome)}</td>
                             </tr>
@@ -322,9 +331,9 @@ export default function ProductionSection({ data }: Props) {
                         <tr style={{ borderBottom: "1px solid var(--card-border)" }}>
                           <th className="text-left px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Crop</th>
                           <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">N</th>
-                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Yield</th>
+                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Yield/ac</th>
                           <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Acres</th>
-                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">{moneySymbol()}/Acre</th>
+                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Gross {moneySymbol()}/Acre</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -337,8 +346,8 @@ export default function ProductionSection({ data }: Props) {
                               </div>
                             </td>
                             <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{cs.farmerCount}</td>
-                            <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{isFinite(cs.avgYield) ? cs.avgYield.toFixed(1) : "—"}</td>
-                            <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{isFinite(cs.avgAcre) ? cs.avgAcre.toFixed(2) : "—"}</td>
+                            <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{cs.avgYield > 0 ? `${cs.avgYield.toFixed(1)} ${YIELD_UNIT[cs.crop].replace("/acre", "")}` : "—"}</td>
+                            <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{cs.avgAcre > 0 ? cs.avgAcre.toFixed(2) : "—"}</td>
                             <td className="text-right px-1.5 py-1 font-mono text-[var(--text-secondary)]">{cs.avgAcre > 0 && isFinite(cs.avgIncome) ? formatUSD(cs.avgIncome / cs.avgAcre) : "—"}</td>
                           </tr>
                         ))}
@@ -366,14 +375,14 @@ export default function ProductionSection({ data }: Props) {
                   },
                   {
                     label: "AVG YIELD",
-                    value: isFinite(cropDetail.stat.avgYield) ? `${cropDetail.stat.avgYield.toFixed(1)}` : "—",
-                    sub: "kg/farmer",
+                    value: cropDetail.stat.avgYield > 0 ? `${cropDetail.stat.avgYield.toFixed(1)}` : "—",
+                    sub: cropDetail.stat.avgYield > 0 ? YIELD_UNIT[selectedCrop] : "not asked this round",
                     color: "#00CCCC",
                   },
                   {
                     label: "AVG ACREAGE",
-                    value: isFinite(cropDetail.stat.avgAcre) ? `${cropDetail.stat.avgAcre.toFixed(2)}` : "—",
-                    sub: "acres",
+                    value: cropDetail.stat.avgAcre > 0 ? `${cropDetail.stat.avgAcre.toFixed(2)}` : "—",
+                    sub: cropDetail.stat.avgAcre > 0 ? "acres" : "not asked this round",
                     color: "#007BFF",
                   },
                   {
@@ -411,9 +420,9 @@ export default function ProductionSection({ data }: Props) {
                   </div>
                 </div>
                 <div className="text-center py-1.5 rounded-lg" style={{ background: "var(--card-bg-hover)" }}>
-                  <div className="text-[8px] uppercase tracking-wider text-[var(--text-tertiary)]">Income/Acre</div>
+                  <div className="text-[8px] uppercase tracking-wider text-[var(--text-tertiary)]">Gross Inc/Acre</div>
                   <div className="text-xs font-mono font-bold mt-0.5" style={{ color: "#6F42C1" }}>
-                    {formatUSD(cropDetail.incomePerAcre)}
+                    {cropDetail.stat.avgAcre > 0 ? formatUSD(cropDetail.incomePerAcre) : "—"}
                   </div>
                 </div>
                 <div className="text-center py-1.5 rounded-lg" style={{ background: "var(--card-bg-hover)" }}>
@@ -486,15 +495,15 @@ export default function ProductionSection({ data }: Props) {
               <SubChart
                 title="Crop Economics"
                 tableData={[
-                  { Metric: "Avg Income", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgIncome)) },
+                  { Metric: "Avg Gross Income", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgIncome)) },
                   { Metric: "Avg Expenses", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgExpenses)) },
                   { Metric: "Avg Net Income", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgNetIncome)) },
-                  { Metric: "Income per Acre", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.incomePerAcre)) },
+                  { Metric: "Gross Income per Acre", [`Value (${moneyCode()})`]: cropDetail.stat.avgAcre > 0 ? Math.round(toDisplayMoney(cropDetail.incomePerAcre)) : "—" },
                 ]}
               >
                 <div className="space-y-1">
                   <StatRow
-                    label="Avg Income"
+                    label="Avg Gross Income"
                     value={formatUSD(cropDetail.stat.avgIncome)}
                     color="#00CCCC"
                   />
@@ -509,8 +518,8 @@ export default function ProductionSection({ data }: Props) {
                     color={cropDetail.stat.avgNetIncome >= 0 ? "#00CCCC" : "#FB8500"}
                   />
                   <StatRow
-                    label="Income per Acre"
-                    value={formatUSD(cropDetail.incomePerAcre)}
+                    label="Gross Income per Acre"
+                    value={cropDetail.stat.avgAcre > 0 ? formatUSD(cropDetail.incomePerAcre) : "—"}
                     color="#6F42C1"
                   />
                 </div>

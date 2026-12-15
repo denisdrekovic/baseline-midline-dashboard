@@ -147,7 +147,7 @@ function MetricCard({
 export default function ScenarioSliderPanel() {
   const { geoFiltered: data } = useGeo();
   const { activeRound } = useData();
-  const libForSixUsd = getRoundDef(activeRound)?.libUsd ?? 4980;
+  const libForSixUsd = getRoundDef(activeRound)?.libUsd ?? 5439;
 
   // Slider state
   const [cropPrices, setCropPrices] = useState<Record<string, number>>(

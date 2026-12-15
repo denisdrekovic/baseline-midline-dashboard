@@ -19,7 +19,7 @@ The raw files are kept outside the repository because the Heurista export carrie
 
 ## Benchmark
 
-The headline Above LIB flag for 2026 is the final file's `aboveLIB_study`: the LIB study 2026 benchmark of INR 433,504 a year for a six-person household (4 adults and 2 children, October 2026 prices, I4DI, 28 October 2026), divided by six and multiplied by the household's size, with no deflation to the recall window (codebook rule of 10 November 2026). In USD at the file's rate that is 4,538.79 for six. The 2024 flag uses the nominal Anker benchmark of USD 4,980 for six scaled the same way (2,570 of the 2,579 baseline flags reproduce from that rule; the 2024 report quotes a flat USD 5,439 after a CPI adjustment).
+The headline Above LIB flag for 2026 is the final file's `aboveLIB_study`: the LIB study 2026 benchmark of INR 433,504 a year for a six-person household (4 adults and 2 children, October 2026 prices, I4DI, 28 October 2026), divided by six and multiplied by the household's size, with no deflation to the recall window (codebook rule of 10 November 2026). In USD at the file's rate that is 4,538.79 for six. The 2024 flag uses the 2024 report's benchmark of USD 5,439 for six (the October 2022 Anker figure at 2024 prices) scaled the same way, which is the rule behind the file's `bl_aboveLIB_2024` and reproduces the report's 2024 rates (T-1 13.6 %, T-2 65.0 %, Control 3.3 %; 330 of 2,579 overall, 12.8 %). The flat USD 5,439 is not used anywhere.
 
 The Midline tab also shows four sensitivity readings from the same file: the flat INR 433,504 for every household, the 2024 benchmark held constant, the 2022 benchmark at 2026 prices (INR 494,270 for six) and the provisional USD 5,996 figure the dashboard used between 1 and 15 December 2026.
 
@@ -34,7 +34,7 @@ The Midline tab also shows four sensitivity readings from the same file: the fla
 | Interviewed at the 2024 baseline (panel) | 1,013 |
 | New in 2026 | 1,145 |
 | Women's module answered by an adult woman | 1,930 |
-| Carrying the platform's automated "suspect" flag | 731 (reviewed through the cleaning rules, not record by record) |
+| Carrying Heurista's automated "suspect" flag | 731 (a platform quality status; the analyst's file does not use it) |
 | Income missing a component | 27 |
 | Negative net income | 23 (reviewed household by household and kept) |
 
@@ -56,14 +56,14 @@ The converter follows `scripts/csv-to-baseline.ts` so the rounds compare like fo
 | `livestockIncome`, `livestockExpenses` | `livestock_income_inr`, `livestock_expenses_inr` | |
 | `netIncomeDaily`, `netIncomeDailyIndividual` | net income ÷ 365 (÷ household size) | USD/day, as at baseline |
 | `resourcesIndex`, `productivityIndex` | `total_acre` ÷ 6; `mint_productivity_kgacre` ÷ 100 capped at 1 | the baseline definitions |
-| `womenEmpowerment` | `women_empowerment` | 0 to 8 score from N7 to N14, "equal influence" or more |
+| `womenEmpowerment` | `women_empowerment` | 0 to 8 count over N7 to N14: N7 to N11 and N13 at "equal" or more, N12 (reversed) at 3 or less, N14 at "significant" or "complete" freedom; reproduces the file for 1,928 of 1,930 |
 | `aboveLIB` | `aboveLIB_study` | see Benchmark |
 | `incomeCategory` | `income_category_HH` relabelled | the baseline's wording |
 | `useFinancialServices` | `acesstofinancesourcesyesno` | the codebook's like-for-like match to the baseline's `Use_financial_services` (the similarly named use variable is a different construct) |
 | `accessSafetyNet` | `Acesssafetynet_blcomp` | baseline-comparable definition |
-| `practiceAdoptRateMint`, `practiceAdoption` | `gap_adoptionrate_mint`, `gap_adoption_category` | 17 Tanager practices in 2026 against 31 generic ones in 2024, so the rates are not comparable across rounds |
-| `womenQ1` to `womenQ8` | Heurista N7 to N14 as Likert strings | both rounds asked the same eight topics; N7 to N9 and N14 were reworded in 2026 and N12's scale reversed, so the comparative Women tab compares only N10 to N13 (children's education, family healthcare, community meetings, family assets) |
-| `womenHours*`, `womenIncomeAmountUsd` | bucket midpoints; `women_contribution_usd` | |
+| `practiceAdoptRateMint`, `practiceAdoption` | `GAP_adoptionrate_mint`, `GAP_adoption_category` | 17 Tanager practices in 2026 against 31 generic ones in 2024, so the rates are not comparable across rounds |
+| `womenQ1` to `womenQ8` | Heurista N7 to N14 as Likert strings | both rounds asked the same eight topics; N8, N9 and N14 were reworded in 2026 and N12's scale reversed, the score is a new series at midline, and the comparative Women tab compares only N10 to N13 on the analyst's instruction (children's education, family healthcare, community meetings, family assets) |
+| `womenHours*`, `womenIncomeAmountUsd` | bucket midpoints; `women_contribution_USD` | |
 | carbon fields | the baseline's component model with a fixed random seed | |
 | `qualityOfLife`, `targetCropBenefit`, `timeChange`, `irrigationSession` | not asked in 2026 | null |
 | `extras.json` → `midline.*` | see `MidlineExtras` in `src/lib/data/types.ts` | the four-arm label, panel and cohort flags, every benchmark reading, the household's own 2024 record, the Common Core indicators, and everything the 2026 round measured that 2024 did not |
@@ -75,7 +75,7 @@ One record per grower, with farmer id and group, yield per acre (kg for mint, qu
 
 ## Headline numbers written by the converter (verification run, 15 Dec 2026)
 
-- At or above the LIB study 2026 benchmark: 561 of 2,158 households, 26.0 % (2024 baseline: 377 of 2,579, 14.6 %, against the 2024 benchmark).
+- At or above the LIB study 2026 benchmark: 561 of 2,158 households, 26.0 % (2024 baseline: 330 of 2,579, 12.8 %, against the report's 2024 benchmark of USD 5,439 for six by household size).
 - Mean household net income INR 308,814 (USD 3,233); median INR 228,105 (USD 2,388).
 - Growers: mint 2,158, rice 2,148, mustard 1,637, potato 1,300, wheat 1,227.
 - Panel: 605 of 1,012 households with both incomes earned more in 2026 than in 2024 in rupees.

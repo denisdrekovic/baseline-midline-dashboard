@@ -1058,7 +1058,7 @@ export default function DrillDownMapInner({
     return {
       ...base,
       legendFooterFull: fill(base.legendFooterFull),
-      context: { ...base.context, benchmarkValue: fill(base.context.benchmarkValue) },
+      context: { ...base.context, benchmarkValue: fill(base.context.benchmarkValue), unit: fill(base.context.unit) },
     };
   }, [mapMetric, libLabel, libPcLabel]);
 

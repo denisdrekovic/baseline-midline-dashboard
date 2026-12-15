@@ -37,9 +37,14 @@ const GROUPS: ProjectGroup[] = ["T-1", "T-2", "Control"];
 export function generateComparativeInsights(
   baselineFarmers: Farmer[],
   midlineFarmers: Farmer[],
+  panel = false,
 ): Insight[] {
   if (!baselineFarmers.length || !midlineFarmers.length) return [];
   const insights: (Insight & { priority: number })[] = [];
+  const sampleNote = panel
+    ? "These are the same households in both rounds, each year on its own benchmark; the midline report's matched comparison, not this difference, estimates the programme effect."
+    : "The two rounds are survey samples of different composition; the midline report's matched comparison, not this difference, estimates the programme effect.";
+  const sameOrDifferent = panel ? "on the same households" : "${sameOrDifferent}";
 
   /* ── 1. LIB Attainment — highest priority ────────────── */
   const bLIB = pct(baselineFarmers.filter((f) => isAboveLIB(f.aboveLIB)).length, baselineFarmers.length);
@@ -54,7 +59,7 @@ export function generateComparativeInsights(
       title: improved
         ? `Living Income: ${fmtPct(libDelta)} more farmers above LIB`
         : `Living Income: ${fmtPct(libDelta)} decline in LIB attainment`,
-      body: `${mLIB.toFixed(1)}% of the midline sample is above LIB against ${bLIB.toFixed(1)}% of the baseline sample. The two rounds are survey samples of different composition; the midline report's matched comparison, not this difference, estimates the programme effect.`,
+      body: `${mLIB.toFixed(1)}% of the midline sample is above LIB against ${bLIB.toFixed(1)}% of the baseline sample. ${sampleNote}`,
       severity: improved ? "success" : "warning",
       priority: 100,
     });
@@ -88,7 +93,7 @@ export function generateComparativeInsights(
       type: "comparison",
       icon: "AlertTriangle",
       title: `${worstLIBGroup.group}: lower share above LIB in the midline sample (${fmtPct(worstLIBGroup.delta)})`,
-      body: `${worstLIBGroup.group} is ${worstLIBGroup.midline.toFixed(1)}% above LIB in the midline sample against ${worstLIBGroup.baseline.toFixed(1)}% at baseline. The two rounds are survey samples of different composition; the midline report's matched comparison, not this difference, estimates the programme effect.`,
+      body: `${worstLIBGroup.group} is ${worstLIBGroup.midline.toFixed(1)}% above LIB in the midline sample against ${worstLIBGroup.baseline.toFixed(1)}% at baseline. ${sampleNote}`,
       severity: "warning",
       priority: 90,
     });
@@ -158,7 +163,7 @@ export function generateComparativeInsights(
       title: closing
         ? `Gender income gap narrowing (${gapDelta.toFixed(1)}pp)`
         : `Gender income gap widening (+${gapDelta.toFixed(1)}pp)`,
-      body: `The male–female income gap is ${mGap.toFixed(1)}% in the midline sample against ${bGap.toFixed(1)}% at baseline, ${closing ? "narrower" : "wider"} across two samples of different composition.`,
+      body: `The male–female income gap is ${mGap.toFixed(1)}% in the midline sample against ${bGap.toFixed(1)}% at baseline, ${closing ? "narrower" : "wider"} ${sameOrDifferent}.`,
       severity: closing ? "success" : "warning",
       priority: 65,
     });
@@ -227,7 +232,7 @@ export function generateComparativeInsights(
       title: reduced
         ? `Net carbon footprint reduced by ${Math.abs(carbonDelta).toFixed(1)} kg`
         : `Net carbon footprint increased by ${carbonDelta.toFixed(1)} kg`,
-      body: `Per-farmer net emissions are ${mCarbon.toFixed(1)} kg CO\u2082e in the midline sample against ${bCarbon.toFixed(1)} at baseline, ${reduced ? "lower" : "higher"} across two samples of different composition.`,
+      body: `Per-farmer net emissions are ${mCarbon.toFixed(1)} t CO\u2082e in the midline sample against ${bCarbon.toFixed(1)} at baseline, ${reduced ? "lower" : "higher"} ${sameOrDifferent}.`,
       severity: reduced ? "success" : "warning",
       priority: 45,
     });
@@ -246,7 +251,7 @@ export function generateComparativeInsights(
       title: decreasing
         ? `Off-farm dependency falling (${offDelta.toFixed(1)}pp)`
         : `Off-farm dependency rising (+${offDelta.toFixed(1)}pp)`,
-      body: `Off-farm income is ${mOff.toFixed(1)}% of household income in the midline sample against ${bOff.toFixed(1)}% at baseline, a ${decreasing ? "smaller" : "larger"} share across two samples of different composition.`,
+      body: `Off-farm income is ${mOff.toFixed(1)}% of household income in the midline sample against ${bOff.toFixed(1)}% at baseline, a ${decreasing ? "smaller" : "larger"} share ${sameOrDifferent}.`,
       severity: decreasing ? "success" : "warning",
       priority: 40,
     });

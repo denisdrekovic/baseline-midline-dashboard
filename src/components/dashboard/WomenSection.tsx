@@ -7,7 +7,7 @@ import KPICard from "@/components/ui/KPICard";
 import BarChartComponent from "@/components/charts/BarChartComponent";
 import BentoGrid from "@/components/layout/BentoGrid";
 import { Heart, Users, Briefcase, Clock } from "lucide-react";
-import { mean } from "@/lib/utils/statistics";
+import { mean, isWomenItemPositive, parseWomenHours } from "@/lib/utils/statistics";
 import { formatNumber, formatDisplayMoney, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { womenQuestionLabels, PROJECT_COLORS, PROJECT_SHORT } from "@/lib/data/constants";
 import { useData } from "@/providers/DataProvider";
@@ -168,8 +168,9 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
       (f) => f.womenStartBusiness === "Yes"
     ).length;
     const startedPct = base ? (startedBusiness / base) * 100 : 0;
+    const startedAsked = answered.some((f) => f.womenStartBusiness != null);
 
-    return { avgEmpowerment, contributorPct, businessPct, startedPct, contributors, interestedBusiness, answered: answered.length };
+    return { avgEmpowerment, contributorPct, businessPct, startedPct, startedAsked, contributors, interestedBusiness, answered: answered.length };
   }, [data]);
 
   // 2026 only: the economic empowerment markers the midline asked (savings, accounts,
@@ -219,18 +220,9 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
       "womenQ1", "womenQ2", "womenQ3", "womenQ4",
       "womenQ5", "womenQ6", "womenQ7", "womenQ8",
     ] as const;
-    // Answers are Likert strings ("3. Has equal influence with others"); a score of 3 or
-    // more counts as adequately empowered, as in the comparative view. Q6 (community
-    // involvement) is reverse-coded, 1 = most involved.
     return qKeys.map((key, i) => {
       const answered = data.filter((f) => typeof f[key] === "string" && f[key] !== "No Answer" && f[key] !== "");
-      const yesCount = answered.filter((f) => {
-        const v = f[key] as string;
-        if (v === "Yes") return true;
-        const score = parseInt(v, 10);
-        if (Number.isNaN(score)) return false;
-        return key === "womenQ6" ? score <= 3 : score >= 3;
-      }).length;
+      const yesCount = answered.filter((f) => isWomenItemPositive(i + 1, f[key])).length;
       return {
         name: questionLabels[i] || `Q${i + 1}`,
         yes: yesCount,
@@ -241,25 +233,8 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
 
   // Hours analysis
   const hoursData = useMemo(() => {
-    // Baseline answers are bucket labels ("2. 2 to less than 4 hours"); midline answers
-    // carry the bucket midpoint first ("2.5 hours (2 to less than 3 hours)"). Both are read
-    // as hours: a "from to less than to" bucket becomes its midpoint, "8 hours or more" 9.
-    const parseHours = (val: string | null): number | null => {
-      if (!val) return null;
-      if (/^\d+(\.\d+)? hours/.test(val)) return parseFloat(val);
-      const bucket = val.replace(/^\d+\.\s*/, "");
-      if (/not applicable/i.test(bucket)) return 0;
-      const range = bucket.match(/(\d+)\s*to less than\s*(\d+)/i);
-      if (range) return (Number(range[1]) + Number(range[2])) / 2;
-      const lessThan = bucket.match(/less than\s*(\d+)/i);
-      if (lessThan) return Number(lessThan[1]) / 2;
-      const orMore = bucket.match(/(\d+)\s*hours? or more/i);
-      if (orMore) return Number(orMore[1]) + 1;
-      const num = parseFloat(val);
-      return Number.isNaN(num) ? null : num;
-    };
     const hoursOf = (pick: (f: Farmer) => string | null) =>
-      mean(data.map((f) => parseHours(pick(f))).filter((v): v is number => v != null));
+      mean(data.map((f) => parseWomenHours(pick(f))).filter((v): v is number => v != null));
 
     const household = hoursOf((f) => f.womenHoursHousehold);
     const livestock = hoursOf((f) => f.womenHoursLivestock);
@@ -380,7 +355,7 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
       {/* KPI Cards */}
       <BentoGrid cols={2}>
         <KPICard
-          label="Avg Empowerment"
+          label="Empowerment score (0-8)"
           value={kpis.avgEmpowerment}
           formatter={(n) => `${n.toFixed(1)}/8`}
           icon={<Heart size={16} />}
@@ -400,13 +375,15 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
           icon={<Briefcase size={16} />}
           accent="#FFB703"
         />
-        <KPICard
-          label="Started Business"
-          value={kpis.startedPct}
-          formatter={(n) => `${n.toFixed(1)}%`}
-          icon={<Clock size={16} />}
-          accent="var(--color-accent)"
-        />
+        {kpis.startedAsked && (
+          <KPICard
+            label="Started Business"
+            value={kpis.startedPct}
+            formatter={(n) => `${n.toFixed(1)}%`}
+            icon={<Clock size={16} />}
+            accent="var(--color-accent)"
+          />
+        )}
       </BentoGrid>
 
       {/* 2026 economic empowerment markers (midline only) */}
@@ -452,7 +429,7 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
         {surveyData.some((d) => d.pct > 0) && (
           <ChartContainer
             title={activeRound === "midline" ? "Women's Say in Decisions (2026)" : "Empowerment Survey"}
-            subtitle={`% of women with equal influence or more, per question (n = ${formatNumber(kpis.answered)})`}
+            subtitle={`% of women positive per item, N7 to N14 (n = ${formatNumber(kpis.answered)}): equal influence or more; at least somewhat involved in community meetings; significant or complete economic freedom`}
             tableData={surveyTableData}
           >
             <BarChartComponent

@@ -126,7 +126,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
   const tierKeys = {
     extreme: `Extreme (<${formatDisplayMoneyCompact(tierCuts.low)})`,
     moderate: `Moderate (${formatDisplayMoneyCompact(tierCuts.low)}-${formatDisplayMoneyCompact(tierCuts.high)})`,
-    above: `Above LIB (>${formatDisplayMoneyCompact(tierCuts.high)})`,
+    above: `Upper tier (>${formatDisplayMoneyCompact(tierCuts.high)})`,
   };
   const povertyData = useMemo(() => {
     const result: Record<string, string | number>[] = [];
@@ -242,7 +242,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
       >
         <DumbbellChart rows={incomeDumbbell} formatter={(v) => formatDisplayMoney(v)} height={160} />
         <MethodNote
-          summary="Unadjusted group-level comparison of median total net household income (PPP-adjusted USD). Median reduces sensitivity to outlier incomes."
+          summary="Unadjusted group-level comparison of median total net household income, each round at its own market exchange rate. Median reduces sensitivity to outlier incomes."
           caveats={[
             "Groups are not randomly assigned — differences may reflect selection effects, not program impact alone. The midline report's matched estimates, not these differences, attribute change to the programme.",
           ]}
@@ -266,10 +266,10 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
           tooltipUnit="%"
         />
         <MethodNote
-          summary={`Poverty categories: Extreme (<${formatDisplayMoney(tierCuts.low)}/yr), Moderate (${formatDisplayMoney(tierCuts.low)}–${formatDisplayMoney(tierCuts.high)}/yr), Above LIB (>${formatDisplayMoney(tierCuts.high)}/yr). These are project-specific thresholds based on total net household income, each round converted at its own exchange rate.`}
+          summary={`Poverty categories: Extreme (<${formatDisplayMoney(tierCuts.low)}/yr), Moderate (${formatDisplayMoney(tierCuts.low)}–${formatDisplayMoney(tierCuts.high)}/yr), Upper tier (>${formatDisplayMoney(tierCuts.high)}/yr). These are project-specific income tiers based on total net household income, each round converted at its own exchange rate.`}
           details={[
             "Categories are computed per group per round. Stacked bars sum to 100% for each group-round combination.",
-            `LIB threshold (${formatLibBenchmark("baseline")}/yr in 2024, ${formatLibBenchmark("midline")}/yr in 2026) differs from the 'Above LIB' bar label (${formatDisplayMoney(tierCuts.high)}) — the bar categories are simplified income tiers, not the formal LIB cutoff.`,
+            `The upper tier cut (${formatDisplayMoney(tierCuts.high)}) is not the living income benchmark (${formatLibBenchmark("baseline")}/yr in 2024, ${formatLibBenchmark("midline")}/yr in 2026, for six persons).`,
           ]}
         />
       </ChartContainer>
@@ -316,7 +316,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
           summary="Income decomposed into three sources: crop income (sum of net income from all cultivated crops), off-farm income, and livestock net income (income − expenses)."
           details={[
             "Crop income aggregates mint, rice, potato, wheat, mustard, and other crops. Off-farm includes wage labour, remittances, and non-agricultural enterprise.",
-            "All values are average per farmer (PPP-adjusted USD, annualised).",
+            "All values are average per farmer (each round at its own market exchange rate, annualised).",
           ]}
         />
       </ChartContainer>
@@ -347,7 +347,7 @@ export default function IncomeComparative({ data, projectFilter }: IncomeCompara
         <MethodNote
           summary="Per-crop net income = gross crop income − crop expenses. Only farmers with non-zero income for each crop are included."
           details={[
-            "All monetary values are PPP-adjusted USD. Income recall relies on farmer self-reporting.",
+            "Money is USD at each round's market rate (0.012 in 2024, 0.01047 in 2026), shown in the display currency at the same rate. Income recall relies on farmer self-reporting.",
           ]}
           caveats={[
             "Pre-post comparison — does not control for weather, market prices, or other confounders between survey rounds.",

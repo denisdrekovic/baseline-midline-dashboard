@@ -12,7 +12,7 @@ import {
   type ComparisonKPI,
   type GroupComparison,
 } from "@/lib/utils/comparison";
-import { formatMoney, formatDisplayMoney, formatDisplayMoneyCompact, toDisplayMoney, moneyDiff, moneyPctChange, moneyCode, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, formatDisplayMoneyCompact, toDisplayMoney, moneyDiff, moneyPctChange, moneyCode, formatPercent, formatNumber, formatLibBenchmark } from "@/lib/utils/formatters";
 import { PROJECT_COLORS, CROP_NAMES, CROP_COLORS } from "@/lib/data/constants";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import type { ProjectGroup } from "@/lib/data/types";
@@ -46,7 +46,7 @@ function fmtKPI(kpi: ComparisonKPI): string {
 
 export default function OverviewComparative({ data, projectFilter }: OverviewComparativeProps) {
   const { getRound } = useData();
-  const { geoFilterRound } = useGeo();
+  const { geoFilterRound, comparePanelOnly } = useGeo();
 
   /* All farmers (geo+demo filtered) — used for by-group comparison charts */
   const baselineFarmers = useMemo(
@@ -294,8 +294,8 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
   /* ── AI Insights — programmatic comparative analysis ── */
   const insights = useMemo(
-    () => generateComparativeInsights(bFiltered, mFiltered),
-    [bFiltered, mFiltered]
+    () => generateComparativeInsights(bFiltered, mFiltered, comparePanelOnly),
+    [bFiltered, mFiltered, comparePanelOnly]
   );
 
   /* ── Crop Income Summary (farmer-level per-crop net income) ── */
@@ -462,7 +462,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
         <MethodNote
           summary="Unadjusted group-level comparison: percentage of farmers above the Living Income Benchmark (LIB) at each time point."
           details={[
-            "LIB threshold is set at the national per-capita level (INR 83,356/yr). Farmers are classified as above/below based on their total net household income.",
+            `Each year uses its own benchmark for a six-person household (${formatLibBenchmark("baseline")} in 2024, ${formatLibBenchmark("midline")} in 2026), scaled to the household's size and compared with its total net income.`,
             "Treatment groups (T-1, T-2) receive different intervention intensities; the Control group receives no program support.",
           ]}
           caveats={[
@@ -475,7 +475,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
       {alluvialData.flows.length > 0 && (
         <ChartContainer
           title="Living Income Transitions"
-          subtitle="How farmers moved between LIB categories across rounds"
+          subtitle="How the panel households moved between categories, each year on its own benchmark"
           delay={0.1}
           tableData={alluvialData.flows.map((f) => ({
             From: alluvialData.categories.find((c) => c.key === f.from)?.label ?? f.from,
@@ -497,7 +497,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
               "LIB classification uses the national per-capita benchmark (INR 83,356/yr). A farmer's total net household income determines their category.",
             ]}
             caveats={[
-              "Only panel-matched farmers are shown \u2014 those who dropped out between rounds are excluded, which may bias transition rates if attrition is non-random.",
+              "Only panel-matched farmers are shown; those who dropped out between rounds are excluded, which may bias transition rates if attrition is non-random.",
               "Binary above/below classification masks movement within categories (e.g., a farmer far below LIB moving closer but not crossing the threshold).",
             ]}
           />
@@ -544,7 +544,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
             ]}
             caveats={[
               `KDE bandwidth selection (Silverman\u2019s rule) may over-smooth multi-modal distributions or under-smooth sparse tails.`,
-              `This is a repeated cross-section comparison \u2014 not all the same individuals appear in both rounds. Panel attrition may shift the distribution shape.`,
+              `Incomes below USD -5,000 or above USD 20,000 are left out of the density, so n is slightly below the household count. In the all-households setting this is a repeated cross-section, not the same individuals.`,
               `Outlier filtering (\u2212$5k to $20k) excludes real extreme values; the true tails may be wider.`,
             ]}
           />
@@ -603,7 +603,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
 
       {/* ── 9. Change Heatmap — "Comprehensive metric view" ── */}
       <ChartContainer
-        title="Change Heatmap \u2014 All Metrics"
+        title="Change Heatmap (All Metrics)"
         subtitle="Colour intensity encodes magnitude of baseline → midline shift"
         tableData={heatmapCells.map((c) => ({
           Metric: c.label,
@@ -627,7 +627,7 @@ export default function OverviewComparative({ data, projectFilter }: OverviewCom
       {/* ── 10. KPI Trajectories (Slope) — "All KPIs at a glance" ── */}
       {slopeData.length > 0 && (
         <ChartContainer
-          title="KPI Trajectories \u2014 Slope View"
+          title="KPI Trajectories (Slope View)"
           subtitle="Direction and magnitude of change across all indicators"
           delay={0.2}
           tableData={slopeData.map((d) => ({

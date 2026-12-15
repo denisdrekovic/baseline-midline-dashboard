@@ -53,19 +53,19 @@ function ExecutiveSummary({ data }: { data: Farmer[] }) {
     if (libPct < 50) {
       findings.push({
         icon: "warning",
-        text: `Only ${libPct.toFixed(0)}% of farmers meet the Living Income Benchmark — ${formatNumber(data.length - aboveLIB.length)} households need targeted support to bridge the gap.`,
+        text: `${libPct.toFixed(0)}% of households are at or above the living income benchmark for their size; ${formatNumber(data.length - aboveLIB.length)} are below it.`,
       });
     } else {
       findings.push({
         icon: "positive",
-        text: `${libPct.toFixed(0)}% of farmers meet the Living Income Benchmark — a strong baseline, but ${formatNumber(data.length - aboveLIB.length)} households still fall short.`,
+        text: `${libPct.toFixed(0)}% of households are at or above the living income benchmark for their size; ${formatNumber(data.length - aboveLIB.length)} are below it.`,
       });
     }
 
     if (genderGap > 10) {
       findings.push({
         icon: "warning",
-        text: `${genderGap.toFixed(0)} percentage point gender gap in LIB attainment (Male: ${maleLIBPct.toFixed(0)}%, Female: ${femaleLIBPct.toFixed(0)}%) — women-focused interventions needed.`,
+        text: `${genderGap.toFixed(0)} percentage point gap between male- and female-headed households above the benchmark (men ${maleLIBPct.toFixed(0)}%, women ${femaleLIBPct.toFixed(0)}%).`,
       });
     }
 
