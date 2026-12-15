@@ -10,7 +10,7 @@ import type { LineSeries } from "@/components/charts/LineChartComponent";
 import BentoGrid from "@/components/layout/BentoGrid";
 import BentoCard from "@/components/layout/BentoCard";
 import { mean } from "@/lib/utils/statistics";
-import { formatUSD } from "@/lib/utils/formatters";
+import { formatUSD, formatMoney, formatDisplayMoney, formatMoneyRange, toDisplayMoney } from "@/lib/utils/formatters";
 import { generateInsights } from "@/lib/utils/insights";
 import { PROJECT_COLORS, PROJECT_SHORT, CROP_COLORS, WB_EXTREME_POVERTY_PC, WB_MODERATE_POVERTY_PC } from "@/lib/data/constants";
 export default function IncomeSection({ data }: { data: import("@/lib/data/types").Farmer[] }) {
@@ -18,14 +18,14 @@ export default function IncomeSection({ data }: { data: import("@/lib/data/types
 
   const incomeDistribution = useMemo(() => {
     const bins = [
-      { range: "< $0", min: -Infinity, max: 0, count: 0 },
-      { range: "$0-200", min: 0, max: 200, count: 0 },
-      { range: "$200-500", min: 200, max: 500, count: 0 },
-      { range: "$500-1K", min: 500, max: 1000, count: 0 },
-      { range: "$1K-2K", min: 1000, max: 2000, count: 0 },
-      { range: "$2K-5K", min: 2000, max: 5000, count: 0 },
-      { range: "$5K+", min: 5000, max: Infinity, count: 0 },
-    ];
+      { min: -Infinity, max: 0, count: 0 },
+      { min: 0, max: 200, count: 0 },
+      { min: 200, max: 500, count: 0 },
+      { min: 500, max: 1000, count: 0 },
+      { min: 1000, max: 2000, count: 0 },
+      { min: 2000, max: 5000, count: 0 },
+      { min: 5000, max: Infinity, count: 0 },
+    ].map((b) => ({ ...b, range: formatMoneyRange(b.min, b.max) }));
     for (const f of data) {
       const income = f.totalNetIncomeUsd;
       if (income == null) continue;
@@ -89,11 +89,11 @@ export default function IncomeSection({ data }: { data: import("@/lib/data/types
 
       return {
         crop,
-        all: Math.round(mean(allWithCrop.map((f) => f[key] as number))),
-        male: Math.round(mean(maleWithCrop.map((f) => f[key] as number))),
-        female: Math.round(mean(femaleWithCrop.map((f) => f[key] as number))),
-        povertyLine,
-        moderatePovertyLine,
+        all: Math.round(toDisplayMoney(mean(allWithCrop.map((f) => f[key] as number)))),
+        male: Math.round(toDisplayMoney(mean(maleWithCrop.map((f) => f[key] as number)))),
+        female: Math.round(toDisplayMoney(mean(femaleWithCrop.map((f) => f[key] as number)))),
+        povertyLine: Math.round(toDisplayMoney(povertyLine)),
+        moderatePovertyLine: Math.round(toDisplayMoney(moderatePovertyLine)),
       };
     });
   }, [data]);
@@ -102,8 +102,8 @@ export default function IncomeSection({ data }: { data: import("@/lib/data/types
     { key: "all", label: "All Farmers", color: "var(--color-accent)" },
     { key: "male", label: "Male Farmers", color: "#007BFF" },
     { key: "female", label: "Female Farmers", color: "#8ECAE6" },
-    { key: "povertyLine", label: "WB Extreme Poverty ($785/yr PC)", color: "var(--color-negative)", dashed: true },
-    { key: "moderatePovertyLine", label: "WB Moderate Poverty ($1,332/yr PC)", color: "#FB8500", dashed: true },
+    { key: "povertyLine", label: `WB Extreme Poverty (${formatMoney(WB_EXTREME_POVERTY_PC)}/yr PC)`, color: "var(--color-negative)", dashed: true },
+    { key: "moderatePovertyLine", label: `WB Moderate Poverty (${formatMoney(WB_MODERATE_POVERTY_PC)}/yr PC)`, color: "#FB8500", dashed: true },
   ];
 
   // Table data for each chart
@@ -184,11 +184,11 @@ export default function IncomeSection({ data }: { data: import("@/lib/data/types
             height={160}
             tooltipTitle="Income by Crop"
             formatMap={{
-              all: (v) => `$${v.toLocaleString()}`,
-              male: (v) => `$${v.toLocaleString()}`,
-              female: (v) => `$${v.toLocaleString()}`,
-              povertyLine: (v) => `$${v.toLocaleString()}`,
-              moderatePovertyLine: (v) => `$${v.toLocaleString()}`,
+              all: (v) => formatDisplayMoney(v),
+              male: (v) => formatDisplayMoney(v),
+              female: (v) => formatDisplayMoney(v),
+              povertyLine: (v) => formatDisplayMoney(v),
+              moderatePovertyLine: (v) => formatDisplayMoney(v),
             }}
           />
         </ChartContainer>

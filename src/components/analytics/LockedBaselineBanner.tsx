@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatMoneyFromPair } from "@/lib/utils/formatters";
 import Link from "next/link";
 import { Lock, SlidersHorizontal } from "lucide-react";
 import { readCurrentAnchor, readLatestLock } from "@/lib/utils/libProgramStorage";
@@ -56,7 +57,7 @@ export default function LockedBaselineBanner() {
       </span>
       <span className="text-[var(--color-brand-green)]/40">·</span>
       <span className="text-[11px] text-[var(--color-brand-green)] tabular-nums">
-        LIB ${Math.round(lock.computedLibUsd).toLocaleString()}
+        LIB {formatMoneyFromPair(lock.computedLibUsd, lock.computedLibInr)}
       </span>
       <span className="text-[var(--color-brand-green)]/40">·</span>
       <span className="text-[11px] text-[var(--color-brand-green)] tabular-nums">

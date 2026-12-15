@@ -10,6 +10,7 @@
 /* ------------------------------------------------------------------ */
 
 import { useMemo, useState } from "react";
+import { formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 
 export interface SlopeRow {
   label: string;
@@ -35,8 +36,7 @@ interface SlopeChartProps {
 }
 
 const defaultFmt = (v: number): string => {
-  if (Math.abs(v) >= 10_000) return `$${(v / 1000).toFixed(1)}k`;
-  if (Math.abs(v) >= 1_000) return `$${(v / 1000).toFixed(1)}k`;
+  if (Math.abs(v) >= 1_000) return formatDisplayMoneyCompact(v);
   if (Number.isInteger(v)) return v.toLocaleString();
   return v.toFixed(1);
 };

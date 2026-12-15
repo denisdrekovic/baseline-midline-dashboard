@@ -10,6 +10,7 @@
 /* ------------------------------------------------------------------ */
 
 import { useState, useMemo } from "react";
+import { formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 import type { ProjectGroup } from "@/lib/data/types";
 import { PROJECT_COLORS } from "@/lib/data/constants";
 
@@ -19,6 +20,7 @@ export interface HeatmapCell {
   group: ProjectGroup;
   baselineValue: number;
   midlineValue: number;
+  /** Currency cells: already in the display currency (midline at its rate minus baseline at its rate) */
   absoluteChange: number;
   percentChange: number;
   format: "percent" | "currency" | "number" | "index";
@@ -63,7 +65,7 @@ function fmtChange(value: number, format: string): string {
     case "percent":
       return `${sign}${value.toFixed(1)}pp`;
     case "currency":
-      return `${sign}$${Math.abs(value) >= 1000 ? (value / 1000).toFixed(1) + "k" : Math.round(value)}`;
+      return `${sign}${formatDisplayMoneyCompact(value)}`;
     case "index":
       return `${sign}${value.toFixed(2)}`;
     default:

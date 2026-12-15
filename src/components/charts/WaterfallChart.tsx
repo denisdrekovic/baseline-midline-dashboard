@@ -12,6 +12,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import { CHART_THEME } from "@/lib/data/constants";
+import { formatMoney, formatMoneyCompact } from "@/lib/utils/formatters";
 import CustomTooltip from "./CustomTooltip";
 
 /* ------------------------------------------------------------------ */
@@ -96,7 +97,7 @@ function WaterfallTooltipContent({
 
   if (filtered.length === 0) return null;
 
-  const defaultFmt = tooltipFormatter ?? ((v: number) => `$${Math.abs(v).toLocaleString()}`);
+  const defaultFmt = tooltipFormatter ?? ((v: number) => formatMoney(Math.abs(v)));
 
   return (
     <CustomTooltip
@@ -174,12 +175,7 @@ export default function WaterfallChart({
           tick={{ fill: CHART_THEME.tickFill, fontSize: 10 }}
           axisLine={{ stroke: CHART_THEME.axisStroke }}
           tickLine={false}
-          tickFormatter={yAxisFormatter ?? ((v) => {
-            const abs = Math.abs(v);
-            if (abs >= 10000) return `$${(v / 1000).toFixed(0)}k`;
-            if (abs >= 1000) return `$${(v / 1000).toFixed(1)}k`;
-            return `$${Math.round(v)}`;
-          })}
+          tickFormatter={yAxisFormatter ?? ((v) => formatMoneyCompact(v))}
         />
 
         {referenceLine && (

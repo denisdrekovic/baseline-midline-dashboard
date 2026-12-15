@@ -15,7 +15,7 @@ import InsightsPanel from "@/components/ui/InsightsPanel";
 import ChangeIndicator from "@/components/ui/ChangeIndicator";
 import { PROJECT_COLORS, PROJECT_LABELS, PROJECT_SHORT } from "@/lib/data/constants";
 import type { Farmer, ProjectGroup } from "@/lib/data/types";
-import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatMoney, moneyDiff, formatLibBenchmark, formatLibPerCapita, formatNumber, formatPercent } from "@/lib/utils/formatters";
 import { generateProjectGroupInsights } from "@/lib/utils/insights";
 import { SectionActionLink } from "@/components/dashboard/analytics/shared";
 import { useAuth } from "@/providers/AuthProvider";
@@ -540,8 +540,8 @@ export default function SegmentsPage() {
                       <div className="flex justify-between items-center">
                         <span className="text-[var(--text-tertiary)]">Avg Income</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-semibold">{formatUSD(mg.avgIncome)}</span>
-                          {bg && <ChangeIndicator value={mg.avgIncome - bg.avgIncome} format="currency" size="sm" />}
+                          <span className="font-mono font-semibold">{formatMoney(mg.avgIncome, "midline")}</span>
+                          {bg && <ChangeIndicator value={moneyDiff(bg.avgIncome, mg.avgIncome)} format="currency" size="sm" />}
                         </div>
                       </div>
                       <div className="flex justify-between items-center">
@@ -690,8 +690,9 @@ export default function SegmentsPage() {
             <div>
               <h4 className="font-semibold text-[var(--text-primary)] mb-1">Thresholds</h4>
               <p>
-                Income inequality uses P90/P10 ratio. Living Income Benchmark: $4,933.50/year household
-                (~$830/year per capita). GAP adoption: ≥40% practice rate. FPC premium: within-group
+                Income inequality uses P90/P10 ratio. Living Income Benchmark: each round&apos;s own six-person
+                benchmark scaled by household size (baseline {formatLibBenchmark("baseline")}/year, midline {formatLibBenchmark("midline")}/year;
+                about {formatLibPerCapita("baseline")} and {formatLibPerCapita("midline")} per capita). GAP adoption: ≥40% practice rate. FPC premium: within-group
                 comparison of members vs non-members.
               </p>
             </div>

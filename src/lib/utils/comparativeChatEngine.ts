@@ -8,7 +8,7 @@
 
 import type { Farmer, ProjectGroup } from "@/lib/data/types";
 import { isAboveLIB, median } from "@/lib/utils/statistics";
-import { formatUSD, formatPercent, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, moneyDiff, moneyPctChange, formatLibBenchmark, moneyCode, formatPercent, formatNumber } from "@/lib/utils/formatters";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -26,18 +26,19 @@ export interface ChatContext {
 
 /* ── Methodology notes (appended to responses) ── */
 
-const METHODOLOGY: Record<string, string> = {
-  lib: `**Living Income Benchmark (LIB):** Household net income ≥ $4,933.50/year (PPP-adjusted). Counts the percentage of farmers whose total net income (crops + off-farm + livestock) meets or exceeds this threshold.`,
+// Built on demand so the money figures follow the display currency.
+const methodology = (): Record<string, string> => ({
+  lib: `**Living Income Benchmark (LIB):** Household net income at or above the round's own benchmark for a six-person household (baseline ${formatLibBenchmark("baseline")}/year, midline ${formatLibBenchmark("midline")}/year), scaled by household size. Counts the percentage of farmers whose total net income (crops + off-farm + livestock) meets or exceeds this threshold.`,
   wei: `**Women's Empowerment Index (WEI):** Composite score (0–10 scale) measuring women's decision-making power across 5 domains: (1) Production decisions, (2) Income control, (3) Asset ownership, (4) Leadership participation, (5) Time autonomy. Each domain scored 0–2; WEI = sum of domain scores. Score ≥6 indicates "empowered."`,
   gap: `**GAP Adoption:** Percentage of farmers implementing ≥40% of Good Agricultural Practices from the program's recommended practices list (soil testing, integrated pest management, crop rotation, optimal seed varieties, post-harvest handling).`,
   did: `**Difference-in-Differences (DiD):** Causal impact estimated as (Treatment_midline − Treatment_baseline) − (Control_midline − Control_baseline). Positive DiD = treatment effect beyond secular trends. This is an observational estimate; no randomized assignment.`,
-  income: `**Income Methodology:** Net income = gross revenue − input costs, computed per crop then summed with off-farm and livestock income. All values in USD (PPP-adjusted). Median used as primary central tendency to reduce outlier sensitivity.`,
+  income: `**Income Methodology:** Net income = gross revenue − input costs, computed per crop then summed with off-farm and livestock income. All values in ${moneyCode()}, each round at its own exchange rate. Median used as primary central tendency to reduce outlier sensitivity.`,
   productivity: `**Productivity Index:** Normalized score (0–100) based on yield per acre across all cultivated crops, weighted by acreage. Higher = more productive relative to the sample distribution.`,
   resources: `**Resources Index:** Normalized score (0–100) combining farm size, input access (seeds, fertilizer, irrigation), and asset ownership. Higher = better resourced relative to the sample.`,
-};
+});
 
 function methodologyBlock(...keys: string[]): string {
-  const notes = keys.map((k) => METHODOLOGY[k]).filter(Boolean);
+  const notes = keys.map((k) => methodology()[k]).filter(Boolean);
   if (!notes.length) return "";
   return `\n\n---\n*📐 Methodology:*\n${notes.map((n) => `> ${n}`).join("\n>\n")}`;
 }
@@ -60,6 +61,21 @@ function pctPt(a: number, b: number): string {
 function pctChg(a: number, b: number): string {
   if (!a) return "n/a";
   const d = ((b - a) / Math.abs(a)) * 100;
+  return `${d > 0 ? "+" : ""}${d.toFixed(1)}%`;
+}
+
+/** Baseline and midline USD amounts shown in the display currency, each at its own round's rate */
+function fmtB(v: number): string {
+  return formatMoney(v, "baseline");
+}
+function fmtM(v: number): string {
+  return formatMoney(v, "midline");
+}
+
+/** Percent change between rounds measured in the display currency */
+function pctChgMoney(bUsd: number, mUsd: number): string {
+  if (!bUsd) return "n/a";
+  const d = moneyPctChange(bUsd, mUsd);
   return `${d > 0 ? "+" : ""}${d.toFixed(1)}%`;
 }
 
@@ -145,7 +161,7 @@ function generateOverviewProgress(bFarmers: Farmer[], mFarmers: Farmer[]): strin
   const groupRows = groups.map((g) => {
     const bg = getGroupFarmers(bFarmers, g);
     const mg = getGroupFarmers(mFarmers, g);
-    return `| ${g} | ${formatPercent(libPct(bg))} | ${formatPercent(libPct(mg))} | ${pctPt(libPct(bg), libPct(mg))} | ${formatUSD(medianIncome(bg))} | ${formatUSD(medianIncome(mg))} |`;
+    return `| ${g} | ${formatPercent(libPct(bg))} | ${formatPercent(libPct(mg))} | ${pctPt(libPct(bg), libPct(mg))} | ${fmtB(medianIncome(bg))} | ${fmtM(medianIncome(mg))} |`;
   }).join("\n");
 
   return `**Baseline → Midline Progress Summary**
@@ -155,7 +171,7 @@ Overall, the program shows **positive movement** across key indicators:
 | Metric | Baseline | Midline | Change |
 |--------|----------|---------|--------|
 | % Above LIB | ${formatPercent(bLIB)} | ${formatPercent(mLIB)} | ${pctPt(bLIB, mLIB)} |
-| Median Income | ${formatUSD(bMed)} | ${formatUSD(mMed)} | ${pctChg(bMed, mMed)} |
+| Median Income | ${fmtB(bMed)} | ${fmtM(mMed)} | ${pctChgMoney(bMed, mMed)} |
 | WEI Score | ${bWEI.toFixed(2)} | ${mWEI.toFixed(2)} | ${sign(mWEI - bWEI)}${(mWEI - bWEI).toFixed(2)} |
 | GAP Adoption | ${formatPercent(bAdopt)} | ${formatPercent(mAdopt)} | ${pctPt(bAdopt, mAdopt)} |
 
@@ -231,13 +247,15 @@ function generateTreatmentEffect(bFarmers: Farmer[], mFarmers: Farmer[]): string
   const mCtrl = getGroupFarmers(mFarmers, "Control");
 
   const rows = metrics.flatMap((m) => {
-    const ctrlChange = m.extract(mCtrl) - m.extract(bCtrl);
+    const change = (b: Farmer[], mm: Farmer[]) =>
+      m.format === "usd" ? moneyDiff(m.extract(b), m.extract(mm)) : m.extract(mm) - m.extract(b);
+    const ctrlChange = change(bCtrl, mCtrl);
     return groups.map((g) => {
       const bg = getGroupFarmers(bFarmers, g);
       const mg = getGroupFarmers(mFarmers, g);
-      const trtChange = m.extract(mg) - m.extract(bg);
+      const trtChange = change(bg, mg);
       const did = trtChange - ctrlChange;
-      const fmt = m.format === "usd" ? formatUSD : m.format === "pct" ? (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}pp` : (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
+      const fmt = m.format === "usd" ? (v: number) => `${v > 0 ? "+" : ""}${formatDisplayMoney(v)}` : m.format === "pct" ? (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}pp` : (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
       return `| ${m.label} | ${g} | ${fmt(trtChange)} | ${fmt(ctrlChange)} | **${fmt(did)}** |`;
     });
   }).join("\n");
@@ -270,7 +288,7 @@ function generateIncomeAnalysis(bFarmers: Farmer[], mFarmers: Farmer[]): string 
     const mMed = medianIncome(mg);
     const bAvg = avgIncome(bg);
     const mAvg = avgIncome(mg);
-    return `| ${g} | ${formatUSD(bMed)} | ${formatUSD(mMed)} | ${pctChg(bMed, mMed)} | ${formatUSD(bAvg)} | ${formatUSD(mAvg)} |`;
+    return `| ${g} | ${fmtB(bMed)} | ${fmtM(mMed)} | ${pctChgMoney(bMed, mMed)} | ${fmtB(bAvg)} | ${fmtM(mAvg)} |`;
   }).join("\n");
 
   // Income sources
@@ -293,9 +311,9 @@ ${groupRows}
 
 | Source | Baseline | Midline | Change |
 |--------|----------|---------|--------|
-| Crop Income | ${formatUSD(bCropInc)} | ${formatUSD(mCropInc)} | ${pctChg(bCropInc, mCropInc)} |
-| Off-Farm Income | ${formatUSD(bOff)} | ${formatUSD(mOff)} | ${pctChg(bOff, mOff)} |
-| Livestock Net | ${formatUSD(bLive)} | ${formatUSD(mLive)} | ${pctChg(bLive, mLive)} |
+| Crop Income | ${fmtB(bCropInc)} | ${fmtM(mCropInc)} | ${pctChgMoney(bCropInc, mCropInc)} |
+| Off-Farm Income | ${fmtB(bOff)} | ${fmtM(mOff)} | ${pctChgMoney(bOff, mOff)} |
+| Livestock Net | ${fmtB(bLive)} | ${fmtM(mLive)} | ${pctChgMoney(bLive, mLive)} |
 
 Treatment groups show **stronger income growth** compared to Control, with crop income as the primary driver. This aligns with the program's focus on agricultural productivity improvement.` + methodologyBlock("income", "lib");
 }
@@ -334,8 +352,8 @@ function generateWomenImpact(bFarmers: Farmer[], mFarmers: Farmer[]): string {
 ${groupRows}
 
 **Gender Income Gap:**
-- Baseline: ${bGap.toFixed(1)}% (males earn ${formatUSD(bMaleInc)}, females ${formatUSD(bFemaleInc)})
-- Midline: ${mGap.toFixed(1)}% (males earn ${formatUSD(mMaleInc)}, females ${formatUSD(mFemaleInc)})
+- Baseline: ${bGap.toFixed(1)}% (males earn ${fmtB(bMaleInc)}, females ${fmtB(bFemaleInc)})
+- Midline: ${mGap.toFixed(1)}% (males earn ${fmtM(mMaleInc)}, females ${fmtM(mFemaleInc)})
 - Gap change: **${pctPt(bGap, mGap)}** (${mGap < bGap ? "narrowing — positive trend" : "widening — needs attention"})
 
 **Key Insight:** The women's empowerment index shows improvement across treatment groups, with T-1 showing the strongest gains. Female farmers in treatment groups are increasingly crossing the LIB threshold.` + methodologyBlock("wei", "lib");
@@ -351,13 +369,13 @@ function generateCropPerformance(bFarmers: Farmer[], mFarmers: Farmer[]): string
     const mVals = mFarmers.map((f) => f[key] as number).filter((v) => v != null && isFinite(v) && v !== 0);
     const bAvg = avg(bVals);
     const mAvg = avg(mVals);
-    return { crop: cropNames[crop], bAvg, mAvg, bN: bVals.length, mN: mVals.length, change: pctChg(bAvg, mAvg) };
+    return { crop: cropNames[crop], bAvg, mAvg, bN: bVals.length, mN: mVals.length, change: pctChgMoney(bAvg, mAvg) };
   }).filter((r) => r.bN > 0 || r.mN > 0);
 
-  const tableRows = rows.map((r) => `| ${r.crop} | ${formatUSD(r.bAvg)} | ${formatUSD(r.mAvg)} | ${r.change} | ${r.bN} → ${r.mN} |`).join("\n");
+  const tableRows = rows.map((r) => `| ${r.crop} | ${fmtB(r.bAvg)} | ${fmtM(r.mAvg)} | ${r.change} | ${r.bN} → ${r.mN} |`).join("\n");
 
   const bestCrop = rows.reduce((best: { crop: string; bAvg: number; mAvg: number; bN: number; mN: number; change: string; chg: number }, r) => {
-    const chg = r.bAvg > 0 ? ((r.mAvg - r.bAvg) / Math.abs(r.bAvg)) * 100 : 0;
+    const chg = r.bAvg > 0 ? moneyPctChange(r.bAvg, r.mAvg) : 0;
     return chg > best.chg ? { ...r, chg } : best;
   }, { crop: "", bAvg: 0, mAvg: 0, bN: 0, mN: 0, change: "", chg: -Infinity });
 
@@ -454,7 +472,7 @@ function generateGeneral(q: string, bFarmers: Farmer[], mFarmers: Farmer[]): str
   return `I can help you understand the **baseline → midline progress** for the Shubh Samriddhi program. Here are the top-level numbers:
 
 - **LIB Attainment:** ${formatPercent(bLIB)} → ${formatPercent(mLIB)} (${pctPt(bLIB, mLIB)})
-- **Median Income:** ${formatUSD(bMed)} → ${formatUSD(mMed)} (${pctChg(bMed, mMed)})
+- **Median Income:** ${fmtB(bMed)} → ${fmtM(mMed)} (${pctChgMoney(bMed, mMed)})
 - **Sample:** ${formatNumber(bFarmers.length)} baseline, ${formatNumber(mFarmers.length)} midline farmers
 
 Try asking me about:
@@ -567,7 +585,7 @@ export function generateComparativeInsights(
   // 1. Overall Income Change
   const bMed = medianIncome(bFarmers);
   const mMed = medianIncome(mFarmers);
-  const incChange = bMed > 0 ? ((mMed - bMed) / Math.abs(bMed)) * 100 : 0;
+  const incChange = bMed > 0 ? moneyPctChange(bMed, mMed) : 0;
   insights.push({
     id: "income-change",
     title: "Overall Income Change",
@@ -578,8 +596,8 @@ export function generateComparativeInsights(
       incChange > 0 ? "Modest growth observed across the cohort." :
       "Income stagnation suggests interventions may need adjustment."
     }`,
-    baselineValue: formatUSD(bMed),
-    midlineValue: formatUSD(mMed),
+    baselineValue: fmtB(bMed),
+    midlineValue: fmtM(mMed),
     change: `${incChange > 0 ? "+" : ""}${incChange.toFixed(1)}%`,
     direction: dirFromChange(incChange),
     significance: sigFromN(bFarmers.length),
@@ -656,21 +674,21 @@ export function generateComparativeInsights(
     const mVals = mFarmers.map((f) => f[key] as number).filter((v) => v != null && isFinite(v) && v !== 0);
     if (bVals.length > 10 && mVals.length > 10) {
       const bA = avg(bVals), mA = avg(mVals);
-      const chg = bA > 0 ? ((mA - bA) / Math.abs(bA)) * 100 : 0;
+      const chg = bA > 0 ? moneyPctChange(bA, mA) : 0;
       if (chg > bestCropChange) { bestCrop = crop; bestCropChange = chg; }
     }
   }
   const bMintInc = avg(bFarmers.map((f) => f.mintNetIncome).filter((v): v is number => v != null && isFinite(v) && v !== 0));
   const mMintInc = avg(mFarmers.map((f) => f.mintNetIncome).filter((v): v is number => v != null && isFinite(v) && v !== 0));
-  const mintChange = bMintInc > 0 ? ((mMintInc - bMintInc) / Math.abs(bMintInc)) * 100 : 0;
+  const mintChange = bMintInc > 0 ? moneyPctChange(bMintInc, mMintInc) : 0;
   insights.push({
     id: "crop-shifts",
     title: "Top Crop Shifts",
     category: "Crops",
     categoryIcon: "Wheat",
     description: `${bestCrop ? `${cropNames[bestCrop]} shows the strongest improvement at ${bestCropChange > 0 ? "+" : ""}${bestCropChange.toFixed(1)}%. ` : ""}Mint (the program's focus crop) ${mintChange > 0 ? "grew" : "declined"} ${Math.abs(mintChange).toFixed(1)}% in avg net income.`,
-    baselineValue: `Mint: ${formatUSD(bMintInc)}`,
-    midlineValue: `Mint: ${formatUSD(mMintInc)}`,
+    baselineValue: `Mint: ${fmtB(bMintInc)}`,
+    midlineValue: `Mint: ${fmtM(mMintInc)}`,
     change: `${mintChange > 0 ? "+" : ""}${mintChange.toFixed(1)}%`,
     direction: dirFromChange(mintChange),
     significance: sigFromN(bFarmers.length),
@@ -760,8 +778,8 @@ export function generateComparativeInsights(
   const mFPCInc = medianIncome(mFPC);
   const bNonInc = medianIncome(bNonFPC);
   const mNonInc = medianIncome(mNonFPC);
-  const fpcGrowth = bFPCInc > 0 ? ((mFPCInc - bFPCInc) / Math.abs(bFPCInc)) * 100 : 0;
-  const nonGrowth = bNonInc > 0 ? ((mNonInc - bNonInc) / Math.abs(bNonInc)) * 100 : 0;
+  const fpcGrowth = bFPCInc > 0 ? moneyPctChange(bFPCInc, mFPCInc) : 0;
+  const nonGrowth = bNonInc > 0 ? moneyPctChange(bNonInc, mNonInc) : 0;
   insights.push({
     id: "fpc-impact",
     title: "FPC Impact",
@@ -772,8 +790,8 @@ export function generateComparativeInsights(
       Math.abs(fpcGrowth - nonGrowth) < 5 ? "Similar trajectories — FPC benefits may be indirect." :
       "Non-members are outpacing FPC members — worth investigating."
     }`,
-    baselineValue: `FPC: ${formatUSD(bFPCInc)}`,
-    midlineValue: `FPC: ${formatUSD(mFPCInc)}`,
+    baselineValue: `FPC: ${fmtB(bFPCInc)}`,
+    midlineValue: `FPC: ${fmtM(mFPCInc)}`,
     change: `${fpcGrowth > 0 ? "+" : ""}${fpcGrowth.toFixed(1)}%`,
     direction: dirFromChange(fpcGrowth - nonGrowth),
     significance: sigFromN(Math.min(bFPC.length, bNonFPC.length)),

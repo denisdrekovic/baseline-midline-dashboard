@@ -12,6 +12,7 @@
 /* ------------------------------------------------------------------ */
 
 import React, { useState, useMemo } from "react";
+import { formatDisplayMoney, formatDisplayMoneyCompact } from "@/lib/utils/formatters";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 export interface CropMetricRow {
@@ -37,8 +38,7 @@ interface CropMetricMatrixProps {
 function fmtCell(v: number, format: string): string {
   switch (format) {
     case "currency":
-      if (Math.abs(v) >= 1000) return `$${(v / 1000).toFixed(1)}k`;
-      return `$${Math.round(v)}`;
+      return formatDisplayMoneyCompact(v);
     case "weight":
       if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(1)}k`;
       return `${Math.round(v)}`;
@@ -52,7 +52,7 @@ function fmtCell(v: number, format: string): string {
 function fmtFull(v: number, format: string): string {
   switch (format) {
     case "currency":
-      return `$${v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+      return formatDisplayMoney(v, 0);
     case "weight":
       return `${v.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg`;
     case "area":

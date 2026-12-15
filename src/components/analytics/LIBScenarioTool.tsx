@@ -72,7 +72,7 @@ import { useAnimatedData } from "@/hooks/useAnimatedData";
 import AnimatedNumber from "@/components/shared/AnimatedNumber";
 import ComparisonPanel from "@/components/analytics/ComparisonPanel";
 import { CROP_COLORS, CROP_NAMES } from "@/lib/data/constants";
-import { formatUSD, formatNumber, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatNumber, formatPercent, formatMoneyCompact, formatMoney } from "@/lib/utils/formatters";
 import {
   LineChart,
   Line,
@@ -1377,7 +1377,7 @@ export default function LIBScenarioTool() {
                 <LineChart data={trajectoryData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
                   <XAxis dataKey="year" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} />
-                  <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(1)}k`} />
+                  <YAxis tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoneyCompact(v)} />
                   <Tooltip content={<ChartTooltip />} />
                   <ReferenceLine x={chartRefYear.toString()} stroke="var(--color-accent)" strokeWidth={2} strokeDasharray="4 4" opacity={0.6} />
                   <Line type="monotone" dataKey="LIB Benchmark" stroke="#FB8500" strokeWidth={2} strokeDasharray="6 3" dot={false} name="LIB Benchmark" isAnimationActive={false} />
@@ -1406,7 +1406,7 @@ export default function LIBScenarioTool() {
                 <ResponsiveContainer width="100%" height={180}>
                   <BarChart data={cropBarData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
-                    <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => `$${v}`} />
+                    <XAxis type="number" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} tickFormatter={(v) => formatMoney(v)} />
                     <YAxis type="category" dataKey="crop" tick={{ fill: "var(--text-tertiary)", fontSize: 10 }} width={60} />
                     <Tooltip content={<ChartTooltip />} />
                     <Bar dataKey="Baseline" fill="#17A2B8" barSize={8} radius={[0, 2, 2, 0]} name="Baseline Income" isAnimationActive={false} />

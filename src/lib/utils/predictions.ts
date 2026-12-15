@@ -1,5 +1,6 @@
 import { Farmer } from "../data/types";
 import { mean, percentile, median, sum, isAboveLIB } from "./statistics";
+import { formatMoney, moneyCode } from "./formatters";
 
 export interface Prediction {
   id: string;
@@ -61,7 +62,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       predictions.push({
         id: "t1-gap-uplift",
         title: "T-1 GAP Training → Income Uplift",
-        description: `Only ${adoptionRate.toFixed(0)}% of T-1 farmers practice ≥40% GAP. Adopters earn ${uplift.toFixed(0)}% more ($${Math.round(gapAvg).toLocaleString()} vs $${Math.round(noGapAvg).toLocaleString()}/yr). Scaling GAP training to ${unadoptedCount} non-adopters could lift T-1 incomes by ~${projectedChange.toFixed(0)}%.`,
+        description: `Only ${adoptionRate.toFixed(0)}% of T-1 farmers practice ≥40% GAP. Adopters earn ${uplift.toFixed(0)}% more (${formatMoney(gapAvg)} vs ${formatMoney(noGapAvg)}/yr). Scaling GAP training to ${unadoptedCount} non-adopters could lift T-1 incomes by ~${projectedChange.toFixed(0)}%.`,
         confidence: 78,
         impact: "high",
         category: "income",
@@ -93,7 +94,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       predictions.push({
         id: "t1-intensification",
         title: "T-1 Smallholder Intensification",
-        description: `${smallPct.toFixed(0)}% of T-1 farmers (${t1Small.length}) farm ≤2 acres, earning $${Math.round(smallAvg).toLocaleString()}/yr vs $${Math.round(largerAvg).toLocaleString()} for larger farms. Per-acre income: $${Math.round(smallIncPerAcre).toLocaleString()} vs $${Math.round(largerIncPerAcre).toLocaleString()}. Intensification (higher-value crops, GAP) could close this gap.`,
+        description: `${smallPct.toFixed(0)}% of T-1 farmers (${t1Small.length}) farm ≤2 acres, earning ${formatMoney(smallAvg)}/yr vs ${formatMoney(largerAvg)} for larger farms. Per-acre income: ${formatMoney(smallIncPerAcre)} vs ${formatMoney(largerIncPerAcre)}. Intensification (higher-value crops, GAP) could close this gap.`,
         confidence: 74,
         impact: "high",
         category: "productivity",
@@ -118,7 +119,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
         const t2LowEmpInc = t2.filter((f) => f.womenEmpowerment < 4 && f.totalNetIncomeUsd != null);
         const t2HighEmpInc = t2.filter((f) => f.womenEmpowerment >= 6 && f.totalNetIncomeUsd != null);
         const corrNote = t2LowEmpInc.length > 5 && t2HighEmpInc.length > 5
-          ? ` Within T-2, high-empowerment households earn $${Math.round(mean(t2HighEmpInc.map((f) => f.totalNetIncomeUsd!))).toLocaleString()}/yr vs $${Math.round(mean(t2LowEmpInc.map((f) => f.totalNetIncomeUsd!))).toLocaleString()} for low-empowerment.`
+          ? ` Within T-2, high-empowerment households earn ${formatMoney(mean(t2HighEmpInc.map((f) => f.totalNetIncomeUsd!)))}/yr vs ${formatMoney(mean(t2LowEmpInc.map((f) => f.totalNetIncomeUsd!)))} for low-empowerment.`
           : "";
         predictions.push({
           id: "t2-empowerment-gap",
@@ -149,7 +150,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       predictions.push({
         id: "t1-poverty-concentration",
         title: "T-1 Extreme Poverty Concentration",
-        description: `${extremePct.toFixed(0)}% of T-1 farmers (${t1ExtremePov.length}) are below the extreme poverty line. However, ${modPct.toFixed(0)}% (${nearLIBCount}) are in the "Moderate Poverty to LIB" band — closest to graduation. Targeting this near-LIB cohort (avg $${Math.round(nearLIBAvg).toLocaleString()}/yr) offers the fastest path to measurable LIB gains.`,
+        description: `${extremePct.toFixed(0)}% of T-1 farmers (${t1ExtremePov.length}) are below the extreme poverty line. However, ${modPct.toFixed(0)}% (${nearLIBCount}) are in the "Moderate Poverty to LIB" band — closest to graduation. Targeting this near-LIB cohort (avg ${formatMoney(nearLIBAvg)}/yr) offers the fastest path to measurable LIB gains.`,
         confidence: 88,
         impact: "high",
         category: "risk",
@@ -170,7 +171,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
         predictions.push({
           id: "potato-income-driver",
           title: "Potato: Key Income Differentiator",
-          description: `Potato is the largest income gap between groups: T-2 averages $${Math.round(t2PotatoAvg).toLocaleString()} vs T-1's $${Math.round(t1PotatoAvg).toLocaleString()} per grower. ${t1PotatoPct.toFixed(0)}% of T-1 grows potato vs ${t2PotatoPct.toFixed(0)}% of T-2. Expanding potato cultivation and yield efficiency in T-1 could significantly narrow the income gap.`,
+          description: `Potato is the largest income gap between groups: T-2 averages ${formatMoney(t2PotatoAvg)} vs T-1's ${formatMoney(t1PotatoAvg)} per grower. ${t1PotatoPct.toFixed(0)}% of T-1 grows potato vs ${t2PotatoPct.toFixed(0)}% of T-2. Expanding potato cultivation and yield efficiency in T-1 could significantly narrow the income gap.`,
           confidence: 76,
           impact: "high",
           category: "income",
@@ -194,7 +195,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
       predictions.push({
         id: "fpc-impact",
         title: "FPC Membership Impact",
-        description: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} ($${Math.round(yesAvg).toLocaleString()} vs $${Math.round(noAvg).toLocaleString()}/yr). Only ${fpcRate.toFixed(0)}% of treatment farmers are members — ${diff > 0 ? "expanding" : "reforming"} FPC programs could benefit ${fpcNo.length} non-member farmers.`,
+        description: `Among treatment farmers, FPC members earn ${diff > 0 ? `${diff.toFixed(0)}% more` : `${Math.abs(diff).toFixed(0)}% less`} (${formatMoney(yesAvg)} vs ${formatMoney(noAvg)}/yr). Only ${fpcRate.toFixed(0)}% of treatment farmers are members — ${diff > 0 ? "expanding" : "reforming"} FPC programs could benefit ${fpcNo.length} non-member farmers.`,
         confidence: 75,
         impact: diff > 20 ? "high" : "medium",
         category: "opportunity",
@@ -211,7 +212,7 @@ export function generatePredictions(farmers: Farmer[]): Prediction[] {
     const divAvg = t1Diversified.length > 5 ? mean(t1Diversified.map((f) => f.totalNetIncomeUsd!)) : null;
     const singleAvg = t1Single.length > 5 ? mean(t1Single.map((f) => f.totalNetIncomeUsd!)) : null;
     const premiumNote = divAvg && singleAvg && singleAvg > 0
-      ? ` T-1 farmers with ≥3 crops earn ${((divAvg / singleAvg - 1) * 100).toFixed(0)}% more ($${Math.round(divAvg).toLocaleString()} vs $${Math.round(singleAvg).toLocaleString()}/yr).`
+      ? ` T-1 farmers with ≥3 crops earn ${((divAvg / singleAvg - 1) * 100).toFixed(0)}% more (${formatMoney(divAvg)} vs ${formatMoney(singleAvg)}/yr).`
       : "";
     predictions.push({
       id: "t1-diversification",
@@ -242,7 +243,7 @@ function fmt(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 function fmtUsd(n: number): string {
-  return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  return formatMoney(n);
 }
 function fmtPct(n: number): string {
   return `${n.toFixed(1)}%`;
@@ -2695,7 +2696,7 @@ function executeCombinedScenarios(
   lines.push(`- **Yield scenarios**: Yield change affects crop income proportionally (holding prices constant).`);
   lines.push(`- **Combined impact**: Individual effects are summed (additive model). Interaction effects between crops are not modeled.`);
   lines.push(`- **Living Income projections**: Estimated using current income distribution and projected income shifts. Farmers near the LIB threshold are most likely to cross.`);
-  lines.push(`- All values in USD. Based on ${fmt(farmers.length)} farmers in current selection.`);
+  lines.push(`- All values in ${moneyCode()}. Based on ${fmt(farmers.length)} farmers in current selection.`);
   lines.push(`%%/methodology%%`);
 
   return lines.join("\n");
@@ -2737,7 +2738,7 @@ function methodologyNote(intents: ParsedIntent[]): string {
     note = [
       "Analysis is based on baseline survey data.",
       "All statistics are descriptive — means, medians, and distributions from the current filtered population.",
-      "Income figures are annualized USD. Crop data is farmer-reported.",
+      `Income figures are annualized ${moneyCode()}. Crop data is farmer-reported.`,
     ].join("\n");
   }
 

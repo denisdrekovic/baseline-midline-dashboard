@@ -8,7 +8,7 @@ import BarChartComponent from "@/components/charts/BarChartComponent";
 import BentoGrid from "@/components/layout/BentoGrid";
 import { Heart, Users, Briefcase, Clock } from "lucide-react";
 import { mean } from "@/lib/utils/statistics";
-import { formatNumber } from "@/lib/utils/formatters";
+import { formatNumber, formatDisplayMoney, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { womenQuestionLabels, PROJECT_COLORS, PROJECT_SHORT } from "@/lib/data/constants";
 import { useData } from "@/providers/DataProvider";
 import { useMidlineExtras } from "@/hooks/useMidlineExtras";
@@ -297,8 +297,8 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
       : 0;
 
     return [
-      { name: "Contributors", income: Math.round(contribAvg) },
-      { name: "Non-Contributors", income: Math.round(nonContribAvg) },
+      { name: "Contributors", income: Math.round(toDisplayMoney(contribAvg)) },
+      { name: "Non-Contributors", income: Math.round(toDisplayMoney(nonContribAvg)) },
     ];
   }, [data]);
 
@@ -348,7 +348,7 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
     [businessDonut]
   );
   const incomeTableData: TableRow[] = useMemo(
-    () => incomeContribution.map((d) => ({ Group: d.name, "Avg Income ($)": d.income })),
+    () => incomeContribution.map((d) => ({ Group: d.name, [`Avg Income (${moneyCode()})`]: d.income })),
     [incomeContribution]
   );
   const hoursTableData: TableRow[] = useMemo(
@@ -502,7 +502,7 @@ export default function WomenSection({ data }: { data: Farmer[] }) {
               color="#6F42C1"
               height={160}
               tooltipTitle="Income Comparison"
-              tooltipFormatter={(v) => `$${v.toLocaleString()} USD`}
+              tooltipFormatter={(v) => formatDisplayMoney(v)}
             />
           </ChartContainer>
         )}

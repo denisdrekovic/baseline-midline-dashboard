@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Wheat } from "lucide-react";
-import { formatUSD, formatPercent } from "@/lib/utils/formatters";
+import { formatUSD, formatPercent, toDisplayMoney, moneyCode, moneySymbol, formatDisplayMoney } from "@/lib/utils/formatters";
 import { CROP_NAMES, CROP_COLORS, WATERFALL_COLORS } from "@/lib/data/constants";
 import type { Farmer } from "@/lib/data/types";
 import { useCropStats } from "@/hooks/useCropStats";
@@ -165,16 +165,16 @@ export default function ProductionSection({ data }: Props) {
     if (!production) return [];
     const rows: TableRow[] = [
       { Metric: "Avg Farm Size (acres)", Value: production.avgAcre.toFixed(2) },
-      { Metric: "Avg Gross Income (USD)", Value: Math.round(production.avgTotalIncome) },
-      { Metric: "Avg Expenses (USD)", Value: Math.round(production.avgTotalExpenses) },
-      { Metric: "Avg Fixed Costs (USD)", Value: Math.round(production.avgFixedCost) },
+      { Metric: `Avg Gross Income (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgTotalIncome)) },
+      { Metric: `Avg Expenses (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgTotalExpenses)) },
+      { Metric: `Avg Fixed Costs (${moneyCode()})`, Value: Math.round(toDisplayMoney(production.avgFixedCost)) },
       { Metric: "Irrigation Coverage (%)", Value: production.irrigPct.toFixed(1) },
     ];
     for (const cs of cropStats) {
       rows.push({ Metric: `${cs.name} — Farmers`, Value: cs.farmerCount });
       rows.push({ Metric: `${cs.name} — Avg Yield`, Value: isFinite(cs.avgYield) ? cs.avgYield.toFixed(1) : "—" });
       rows.push({ Metric: `${cs.name} — Avg Acres`, Value: isFinite(cs.avgAcre) ? cs.avgAcre.toFixed(2) : "—" });
-      rows.push({ Metric: `${cs.name} — Avg Net Income (USD)`, Value: isFinite(cs.avgNetIncome) ? Math.round(cs.avgNetIncome) : "—" });
+      rows.push({ Metric: `${cs.name} — Avg Net Income (${moneyCode()})`, Value: isFinite(cs.avgNetIncome) ? Math.round(toDisplayMoney(cs.avgNetIncome)) : "—" });
     }
     return rows;
   }, [production, cropStats]);
@@ -182,9 +182,9 @@ export default function ProductionSection({ data }: Props) {
   const finBarData = useMemo(() => {
     if (!production) return [];
     return [
-      { name: "Gross Income", value: Math.round(production.avgTotalIncome), color: WATERFALL_COLORS.increase },
-      { name: "Expenses", value: Math.round(production.avgTotalExpenses), color: WATERFALL_COLORS.decrease },
-      { name: "Fixed Costs", value: Math.round(production.avgFixedCost), color: WATERFALL_COLORS.decrease },
+      { name: "Gross Income", value: Math.round(toDisplayMoney(production.avgTotalIncome)), color: WATERFALL_COLORS.increase },
+      { name: "Expenses", value: Math.round(toDisplayMoney(production.avgTotalExpenses)), color: WATERFALL_COLORS.decrease },
+      { name: "Fixed Costs", value: Math.round(toDisplayMoney(production.avgFixedCost)), color: WATERFALL_COLORS.decrease },
     ];
   }, [production]);
 
@@ -241,12 +241,12 @@ export default function ProductionSection({ data }: Props) {
               {/* Financial Overview */}
               <SubChart
                 title="Financial Overview (avg/farmer)"
-                tableData={finBarData.map((d) => ({ Category: d.name, "Value (USD)": d.value }))}
+                tableData={finBarData.map((d) => ({ Category: d.name, [`Value (${moneyCode()})`]: d.value }))}
                 expandedContent={
-                  <MiniColorBarChart data={finBarData} height={280} tooltipTitle="Avg Production Economics (per farmer)" tooltipFormatter={(v) => formatUSD(v)} tooltipUnit="USD" />
+                  <MiniColorBarChart data={finBarData} height={280} tooltipTitle="Avg Production Economics (per farmer)" tooltipFormatter={(v) => formatDisplayMoney(v)} tooltipUnit={moneyCode()} />
                 }
               >
-                <MiniColorBarChart data={finBarData} height={120} tooltipTitle="Avg Production Economics (per farmer)" tooltipFormatter={(v) => formatUSD(v)} tooltipUnit="USD" />
+                <MiniColorBarChart data={finBarData} height={120} tooltipTitle="Avg Production Economics (per farmer)" tooltipFormatter={(v) => formatDisplayMoney(v)} tooltipUnit={moneyCode()} />
               </SubChart>
 
               <StatRow label="Irrigation Coverage" value={formatPercent(production.irrigPct)} />
@@ -324,7 +324,7 @@ export default function ProductionSection({ data }: Props) {
                           <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">N</th>
                           <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Yield</th>
                           <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">Acres</th>
-                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">$/Acre</th>
+                          <th className="text-right px-1.5 py-1 font-semibold text-[var(--text-tertiary)]">{moneySymbol()}/Acre</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -486,10 +486,10 @@ export default function ProductionSection({ data }: Props) {
               <SubChart
                 title="Crop Economics"
                 tableData={[
-                  { Metric: "Avg Income", "Value (USD)": Math.round(cropDetail.stat.avgIncome) },
-                  { Metric: "Avg Expenses", "Value (USD)": Math.round(cropDetail.stat.avgExpenses) },
-                  { Metric: "Avg Net Income", "Value (USD)": Math.round(cropDetail.stat.avgNetIncome) },
-                  { Metric: "Income per Acre", "Value (USD)": Math.round(cropDetail.incomePerAcre) },
+                  { Metric: "Avg Income", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgIncome)) },
+                  { Metric: "Avg Expenses", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgExpenses)) },
+                  { Metric: "Avg Net Income", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.stat.avgNetIncome)) },
+                  { Metric: "Income per Acre", [`Value (${moneyCode()})`]: Math.round(toDisplayMoney(cropDetail.incomePerAcre)) },
                 ]}
               >
                 <div className="space-y-1">

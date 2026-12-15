@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from "react";
 import type { Farmer, CropRecord, ProjectGroup } from "@/lib/data/types";
 import { useData } from "@/providers/DataProvider";
 import { useGeo } from "@/providers/GeoProvider";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatDisplayMoney, toDisplayMoney, moneyDiff, moneyPctChange, formatNumber } from "@/lib/utils/formatters";
 import { CROP_COLORS, CROP_NAMES, CROPS } from "@/lib/data/constants";
 import { loadCropData } from "@/lib/data/loader";
 import ChangeIndicator from "@/components/ui/ChangeIndicator";
@@ -68,8 +68,16 @@ function pctChange(b: number, m: number): number | undefined {
   return ((m - b) / Math.abs(b)) * 100;
 }
 
-function fmt$(v: number): string {
-  return formatUSD(v);
+type Round = "baseline" | "midline";
+
+/** A USD value of one round, shown in the display currency at that round's rate */
+function fmt$(v: number, round: Round): string {
+  return formatMoney(v, round);
+}
+
+/** Midline minus baseline, each converted at its own rate */
+function fmtDiff$(b: number, m: number): string {
+  return formatDisplayMoney(moneyDiff(b, m));
 }
 
 function fmtN(v: number, dec = 1): string {
@@ -77,9 +85,9 @@ function fmtN(v: number, dec = 1): string {
   return formatNumber(v, dec);
 }
 
-function fmtSafe$(v: number): string {
+function fmtSafe$(v: number, round: Round): string {
   if (v == null || !isFinite(v)) return "N/A";
-  return formatUSD(v);
+  return formatMoney(v, round);
 }
 
 /* ── per-crop record stats ── */
@@ -365,18 +373,18 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                 <div>
                   <div className="text-[9px] text-[var(--text-tertiary)]">Avg Net Income</div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{fmt$(c.mIncome)}</span>
-                    <ChangeIndicator value={c.mIncome - c.bIncome} format="currency" size="sm" />
+                    <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{fmt$(c.mIncome, "midline")}</span>
+                    <ChangeIndicator value={moneyDiff(c.bIncome, c.mIncome)} format="currency" size="sm" />
                   </div>
-                  <div className="text-[8px] text-[var(--text-tertiary)] font-mono">was {fmt$(c.bIncome)}</div>
+                  <div className="text-[8px] text-[var(--text-tertiary)] font-mono">was {fmt$(c.bIncome, "baseline")}</div>
                 </div>
                 <div>
                   <div className="text-[9px] text-[var(--text-tertiary)]">Median Net Income</div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{fmt$(c.mMedian)}</span>
-                    <ChangeIndicator value={c.mMedian - c.bMedian} format="currency" size="sm" />
+                    <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{fmt$(c.mMedian, "midline")}</span>
+                    <ChangeIndicator value={moneyDiff(c.bMedian, c.mMedian)} format="currency" size="sm" />
                   </div>
-                  <div className="text-[8px] text-[var(--text-tertiary)] font-mono">was {fmt$(c.bMedian)}</div>
+                  <div className="text-[8px] text-[var(--text-tertiary)] font-mono">was {fmt$(c.bMedian, "baseline")}</div>
                 </div>
               </div>
 
@@ -414,11 +422,11 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                   <div>
                     <div className="text-[8px] text-[var(--text-tertiary)]">Avg Expenses</div>
                     <div className="text-[10px] font-mono font-semibold text-[var(--text-primary)]">
-                      {fmt$(detail.midline.avgExpenses)}
+                      {fmt$(detail.midline.avgExpenses, "midline")}
                     </div>
                     {detail.baseline.avgExpenses > 0 && (
                       <ChangeIndicator
-                        value={detail.midline.avgExpenses - detail.baseline.avgExpenses}
+                        value={moneyDiff(detail.baseline.avgExpenses, detail.midline.avgExpenses)}
                         format="currency"
                         higherIsBetter={false}
                         size="sm"
@@ -438,9 +446,9 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
         subtitle="Avg net income per grower — Baseline vs Midline"
         tableData={cropKPIs.map((c) => ({
           Crop: c.name,
-          Baseline: fmt$(c.bIncome),
-          Midline: fmt$(c.mIncome),
-          Change: fmt$(c.mIncome - c.bIncome),
+          Baseline: fmt$(c.bIncome, "baseline"),
+          Midline: fmt$(c.mIncome, "midline"),
+          Change: fmtDiff$(c.bIncome, c.mIncome),
           "Baseline Growers": c.bGrowers,
           "Midline Growers": c.mGrowers,
         }))}
@@ -449,8 +457,8 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           rows={cropKPIs.map((c) => ({
             crop: c.name,
             color: c.color,
-            baseline: c.bIncome,
-            midline: c.mIncome,
+            baseline: toDisplayMoney(c.bIncome, "baseline"),
+            midline: toDisplayMoney(c.mIncome, "midline"),
             bGrowers: c.bGrowers,
             mGrowers: c.mGrowers,
           }))}
@@ -504,19 +512,19 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           subtitle="Baseline → Midline"
           tableData={detailedCropStats.map((c) => ({
             Crop: c.name,
-            "Baseline Expenses": fmt$(c.baseline.avgExpenses),
-            "Midline Expenses": fmt$(c.midline.avgExpenses),
-            "Change": fmt$(c.midline.avgExpenses - c.baseline.avgExpenses),
+            "Baseline Expenses": fmt$(c.baseline.avgExpenses, "baseline"),
+            "Midline Expenses": fmt$(c.midline.avgExpenses, "midline"),
+            "Change": fmtDiff$(c.baseline.avgExpenses, c.midline.avgExpenses),
           }))}
         >
           <DumbbellChart
             rows={detailedCropStats.map((c) => ({
               label: c.name,
-              baseline: c.baseline.avgExpenses,
-              midline: c.midline.avgExpenses,
+              baseline: toDisplayMoney(c.baseline.avgExpenses, "baseline"),
+              midline: toDisplayMoney(c.midline.avgExpenses, "midline"),
               color: c.color,
             }))}
-            formatter={(v) => fmt$(v)}
+            formatter={(v) => formatDisplayMoney(v)}
             height={detailedCropStats.length * 44 + 24}
           />
           <MethodNote
@@ -658,9 +666,9 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
             c.groups.map((g) => ({
               Crop: c.name,
               Group: g.group,
-              "Baseline Income": fmt$(g.bIncome),
-              "Midline Income": fmt$(g.mIncome),
-              "Change": fmt$(g.mIncome - g.bIncome),
+              "Baseline Income": fmt$(g.bIncome, "baseline"),
+              "Midline Income": fmt$(g.mIncome, "midline"),
+              "Change": fmtDiff$(g.bIncome, g.mIncome),
               "Baseline Growers": g.bGrowers,
               "Midline Growers": g.mGrowers,
             }))
@@ -684,8 +692,8 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                     <td className="p-1.5 font-semibold text-[var(--text-primary)]">{c.name}</td>
                     {c.groups.map((g) => (
                       <td key={g.group} className="text-right p-1.5">
-                        <div className="text-[var(--text-primary)]">{fmt$(g.mIncome)}</div>
-                        <ChangeIndicator value={g.mIncome - g.bIncome} format="currency" size="sm" />
+                        <div className="text-[var(--text-primary)]">{fmt$(g.mIncome, "midline")}</div>
+                        <ChangeIndicator value={moneyDiff(g.bIncome, g.mIncome)} format="currency" size="sm" />
                         <div className="text-[7px] text-[var(--text-tertiary)]">
                           n={g.mGrowers}
                         </div>
@@ -745,11 +753,11 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
           title="Crop Performance Matrix"
           subtitle="Hover to compare — colour intensity encodes magnitude of change"
           tableData={detailedCropStats.flatMap((c) => [
-            { Crop: c.name, Metric: "Avg Net Income", Baseline: fmt$(c.baseline.avgNetIncome), Midline: fmt$(c.midline.avgNetIncome), Change: fmt$(c.midline.avgNetIncome - c.baseline.avgNetIncome) },
-            { Crop: c.name, Metric: "Median Income", Baseline: fmt$(c.baseline.medianNetIncome), Midline: fmt$(c.midline.medianNetIncome), Change: fmt$(c.midline.medianNetIncome - c.baseline.medianNetIncome) },
+            { Crop: c.name, Metric: "Avg Net Income", Baseline: fmt$(c.baseline.avgNetIncome, "baseline"), Midline: fmt$(c.midline.avgNetIncome, "midline"), Change: fmtDiff$(c.baseline.avgNetIncome, c.midline.avgNetIncome) },
+            { Crop: c.name, Metric: "Median Income", Baseline: fmt$(c.baseline.medianNetIncome, "baseline"), Midline: fmt$(c.midline.medianNetIncome, "midline"), Change: fmtDiff$(c.baseline.medianNetIncome, c.midline.medianNetIncome) },
             { Crop: c.name, Metric: "Yield/Acre", Baseline: fmtN(c.baseline.yieldPerAcre, 0), Midline: fmtN(c.midline.yieldPerAcre, 0), Change: `${pctChange(c.baseline.yieldPerAcre, c.midline.yieldPerAcre)?.toFixed(1) ?? "n/a"}%` },
             { Crop: c.name, Metric: "Avg Acreage", Baseline: fmtN(c.baseline.avgAcre, 2), Midline: fmtN(c.midline.avgAcre, 2), Change: fmtN(c.midline.avgAcre - c.baseline.avgAcre, 2) },
-            { Crop: c.name, Metric: "Avg Expenses", Baseline: fmt$(c.baseline.avgExpenses), Midline: fmt$(c.midline.avgExpenses), Change: fmt$(c.midline.avgExpenses - c.baseline.avgExpenses) },
+            { Crop: c.name, Metric: "Avg Expenses", Baseline: fmt$(c.baseline.avgExpenses, "baseline"), Midline: fmt$(c.midline.avgExpenses, "midline"), Change: fmtDiff$(c.baseline.avgExpenses, c.midline.avgExpenses) },
             { Crop: c.name, Metric: "Growers", Baseline: `${c.baseline.growers}`, Midline: `${c.midline.growers}`, Change: `${c.midline.growers - c.baseline.growers}` },
           ])}
         >
@@ -760,16 +768,16 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
               metrics: [
                 {
                   key: "avgNetIncome", label: "Avg Net Income",
-                  baseline: c.baseline.avgNetIncome, midline: c.midline.avgNetIncome,
-                  change: c.midline.avgNetIncome - c.baseline.avgNetIncome,
-                  pctChange: pctChange(c.baseline.avgNetIncome, c.midline.avgNetIncome) ?? null,
+                  baseline: toDisplayMoney(c.baseline.avgNetIncome, "baseline"), midline: toDisplayMoney(c.midline.avgNetIncome, "midline"),
+                  change: moneyDiff(c.baseline.avgNetIncome, c.midline.avgNetIncome),
+                  pctChange: c.baseline.avgNetIncome ? moneyPctChange(c.baseline.avgNetIncome, c.midline.avgNetIncome) : null,
                   format: "currency" as const, higherIsBetter: true,
                 },
                 {
                   key: "medianIncome", label: "Median Income",
-                  baseline: c.baseline.medianNetIncome, midline: c.midline.medianNetIncome,
-                  change: c.midline.medianNetIncome - c.baseline.medianNetIncome,
-                  pctChange: pctChange(c.baseline.medianNetIncome, c.midline.medianNetIncome) ?? null,
+                  baseline: toDisplayMoney(c.baseline.medianNetIncome, "baseline"), midline: toDisplayMoney(c.midline.medianNetIncome, "midline"),
+                  change: moneyDiff(c.baseline.medianNetIncome, c.midline.medianNetIncome),
+                  pctChange: c.baseline.medianNetIncome ? moneyPctChange(c.baseline.medianNetIncome, c.midline.medianNetIncome) : null,
                   format: "currency" as const, higherIsBetter: true,
                 },
                 {
@@ -788,9 +796,9 @@ export default function CropsComparative({ data, projectFilter }: CropsComparati
                 },
                 {
                   key: "avgExpenses", label: "Avg Expenses",
-                  baseline: c.baseline.avgExpenses, midline: c.midline.avgExpenses,
-                  change: c.midline.avgExpenses - c.baseline.avgExpenses,
-                  pctChange: pctChange(c.baseline.avgExpenses, c.midline.avgExpenses) ?? null,
+                  baseline: toDisplayMoney(c.baseline.avgExpenses, "baseline"), midline: toDisplayMoney(c.midline.avgExpenses, "midline"),
+                  change: moneyDiff(c.baseline.avgExpenses, c.midline.avgExpenses),
+                  pctChange: c.baseline.avgExpenses ? moneyPctChange(c.baseline.avgExpenses, c.midline.avgExpenses) : null,
                   format: "currency" as const, higherIsBetter: false,
                 },
                 {

@@ -3,6 +3,13 @@
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useDashboardLayout, type ViewMode } from "@/providers/DashboardLayoutProvider";
+import { useSettings, type CurrencyOption } from "@/providers/SettingsProvider";
+
+/* ── Display currency toggle ── */
+const CURRENCY_CHOICES: { value: CurrencyOption; symbol: string; title: string }[] = [
+  { value: "INR", symbol: "₹", title: "Show money in Indian rupees, at each round's own exchange rate" },
+  { value: "USD", symbol: "$", title: "Show money in US dollars" },
+];
 
 /* ── Page titles ── */
 const PAGE_TITLES: Record<string, string> = {
@@ -38,6 +45,7 @@ const SECTION_LABELS: Record<string, string> = {
 export default function Header() {
   const pathname = usePathname();
   const { viewMode, activeSection } = useDashboardLayout();
+  const { currency, setCurrency } = useSettings();
   const title = PAGE_TITLES[pathname] || "Dashboard";
 
   const isDashboard = pathname === "/";
@@ -98,6 +106,34 @@ export default function Header() {
             </span>
           </div>
         )}
+
+        {/* Display currency toggle */}
+        <div
+          className="flex items-center rounded-md overflow-hidden"
+          style={{ border: "1px solid var(--card-border)" }}
+          role="group"
+          aria-label="Display currency"
+        >
+          {CURRENCY_CHOICES.map((c) => {
+            const active = currency === c.value;
+            return (
+              <button
+                key={c.value}
+                type="button"
+                onClick={() => setCurrency(c.value)}
+                aria-pressed={active}
+                title={c.title}
+                className="px-2 py-0.5 text-[10px] font-bold tracking-wide transition-colors cursor-pointer"
+                style={{
+                  background: active ? "var(--color-accent)" : "transparent",
+                  color: active ? "#fff" : "var(--text-tertiary)",
+                }}
+              >
+                {c.symbol} {c.value}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </header>
   );

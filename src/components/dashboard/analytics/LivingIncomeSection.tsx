@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { TrendingUp, AlertTriangle, Lightbulb } from "lucide-react";
 import { isAboveLIB, median } from "@/lib/utils/statistics";
-import { formatNumber, formatUSD } from "@/lib/utils/formatters";
+import { formatNumber, formatUSD, formatMoney, formatLibPerCapita, moneyCode } from "@/lib/utils/formatters";
 import { LIB_COLORS, INCOME_SOURCE_COLORS, WATERFALL_COLORS, CROPS, CROP_COLORS, CROP_NAMES } from "@/lib/data/constants";
 import type { Farmer } from "@/lib/data/types";
 import { useData } from "@/providers/DataProvider";
@@ -154,11 +154,11 @@ export default function LivingIncomeSection({ data }: Props) {
       { Metric: "Total Farmers", Value: libStats.total },
       { Metric: "Above LIB", Value: libStats.aboveLIB, Percentage: `${libStats.libPct.toFixed(1)}%` },
       { Metric: "Below LIB", Value: libStats.belowLIB, Percentage: `${(100 - libStats.libPct).toFixed(1)}%` },
-      { Metric: "Avg Per-Capita Income", Value: `$${Math.round(libStats.avgAll).toLocaleString()}` },
-      { Metric: "Median Per-Capita Income", Value: `$${Math.round(libStats.medianAll).toLocaleString()}` },
-      { Metric: "Median PC (Above LIB)", Value: `$${Math.round(libStats.medianAbove).toLocaleString()}` },
-      { Metric: "Median PC (Below LIB)", Value: `$${Math.round(libStats.medianBelow).toLocaleString()}` },
-      { Metric: "Avg PC Gap to LIB", Value: `$${Math.round(libStats.avgGap).toLocaleString()}` },
+      { Metric: "Avg Per-Capita Income", Value: formatMoney(libStats.avgAll) },
+      { Metric: "Median Per-Capita Income", Value: formatMoney(libStats.medianAll) },
+      { Metric: "Median PC (Above LIB)", Value: formatMoney(libStats.medianAbove) },
+      { Metric: "Median PC (Below LIB)", Value: formatMoney(libStats.medianBelow) },
+      { Metric: "Avg PC Gap to LIB", Value: formatMoney(libStats.avgGap) },
       { Metric: "Male Above LIB %", Value: `${libStats.malePct.toFixed(1)}%` },
       { Metric: "Female Above LIB %", Value: `${libStats.femalePct.toFixed(1)}%` },
     ];
@@ -256,7 +256,7 @@ export default function LivingIncomeSection({ data }: Props) {
     const belowPct = 100 - libStats.libPct;
     const genderGap = Math.abs(libStats.malePct - libStats.femalePct);
     const worse = libStats.femalePct < libStats.malePct ? "female" : "male";
-    const libDisplay = `$${Math.round(libStats.libThreshold).toLocaleString()}/year per capita`;
+    const libDisplay = `${formatLibPerCapita(activeRound)}/year per capita`;
 
     let narrative = "";
     let severity: "warning" | "success" | "info" = "info";
@@ -273,36 +273,38 @@ export default function LivingIncomeSection({ data }: Props) {
     }
 
     return { narrative, severity };
-  }, [libStats]);
+  }, [libStats, activeRound]);
 
   // Waterfall table data (for expanded view) — per-capita, original bar order
   const waterfallTableData: TableRow[] = useMemo(() => {
     if (!libStats) return [];
     const net = libStats.avgAll;
     const gap = Math.max(libStats.libThreshold - net, 0);
+    const pcCol = `Per Capita (${moneyCode()})`;
+    const money1 = (v: number) => formatMoney(v, undefined, 1);
     return [
       ...WATERFALL_CROP_ORDER.filter((crop) => Math.abs(libStats.cropAvgs[crop]) > 0.5).map((crop) => ({
         Component: CROP_NAMES[crop],
-        "Per Capita (USD)": `$${libStats.cropAvgs[crop].toFixed(1)}`,
+        [pcCol]: money1(libStats.cropAvgs[crop]),
       })),
       ...(Math.abs(libStats.avgOtherCrops) > 0.5
-        ? [{ Component: "Other Crops", "Per Capita (USD)": `$${libStats.avgOtherCrops.toFixed(1)}` }]
+        ? [{ Component: "Other Crops", [pcCol]: money1(libStats.avgOtherCrops) }]
         : []),
-      { Component: "Off Farm", "Per Capita (USD)": `$${libStats.avgOffFarm.toFixed(1)}` },
-      { Component: "Fixed Cost", "Per Capita (USD)": `-$${libStats.avgFixedCost.toFixed(1)}` },
-      { Component: "Livestock", "Per Capita (USD)": `$${libStats.avgLivestock.toFixed(1)}` },
+      { Component: "Off Farm", [pcCol]: money1(libStats.avgOffFarm) },
+      { Component: "Fixed Cost", [pcCol]: `-${money1(libStats.avgFixedCost)}` },
+      { Component: "Livestock", [pcCol]: money1(libStats.avgLivestock) },
       ...(Math.abs(libStats.avgFnF) > 0.5
-        ? [{ Component: "FnF", "Per Capita (USD)": `$${libStats.avgFnF.toFixed(1)}` }]
+        ? [{ Component: "FnF", [pcCol]: money1(libStats.avgFnF) }]
         : []),
-      { Component: "NET Income", "Per Capita (USD)": `$${Math.round(net).toLocaleString()}` },
+      { Component: "NET Income", [pcCol]: formatMoney(net) },
       ...(gap > 0
         ? [
-            { Component: `Gap (${Math.round((gap / libStats.libThreshold) * 100)}%)`, "Per Capita (USD)": `$${Math.round(gap).toLocaleString()}` },
-            { Component: "LIB Threshold", "Per Capita (USD)": `$${Math.round(libStats.libThreshold).toLocaleString()}` },
+            { Component: `Gap (${Math.round((gap / libStats.libThreshold) * 100)}%)`, [pcCol]: formatMoney(gap) },
+            { Component: "LIB Threshold", [pcCol]: formatLibPerCapita(activeRound) },
           ]
         : []),
     ];
-  }, [libStats]);
+  }, [libStats, activeRound]);
 
   return (
     <Section
@@ -379,8 +381,8 @@ export default function LivingIncomeSection({ data }: Props) {
               <WaterfallChart
                 items={waterfallItems}
                 height={350}
-                tooltipTitle="Per-Capita Income (USD/year)"
-                tooltipFormatter={(v) => `$${Math.abs(v).toFixed(1)} USD`}
+                tooltipTitle={`Per-Capita Income (${moneyCode()}/year)`}
+                tooltipFormatter={(v) => formatMoney(Math.abs(v), undefined, 1)}
               />
             }
             legend={
@@ -404,8 +406,8 @@ export default function LivingIncomeSection({ data }: Props) {
             <WaterfallChart
               items={waterfallItems}
               height={180}
-              tooltipTitle="Per-Capita Income (USD/year)"
-              tooltipFormatter={(v) => `$${Math.abs(v).toFixed(1)} USD`}
+              tooltipTitle={`Per-Capita Income (${moneyCode()}/year)`}
+              tooltipFormatter={(v) => formatMoney(Math.abs(v), undefined, 1)}
             />
           </SubChart>
 

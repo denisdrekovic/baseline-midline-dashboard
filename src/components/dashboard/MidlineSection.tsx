@@ -5,7 +5,7 @@ import { Target, Sprout, Wrench, Landmark, Heart, Droplets, Scale } from "lucide
 import type { Farmer, MidlineExtras } from "@/lib/data/types";
 import { PROJECT_COLORS, PROJECT_SHORT, GENDER_COLORS } from "@/lib/data/constants";
 import { getRoundDef } from "@/lib/data/round-config";
-import { formatUSD, formatNumber } from "@/lib/utils/formatters";
+import { formatMoney, formatMoneyFromInr, formatNumber, toDisplayMoney, moneyCode } from "@/lib/utils/formatters";
 import { median } from "@/lib/utils/statistics";
 import { useMidlineExtras } from "@/hooks/useMidlineExtras";
 import {
@@ -232,8 +232,8 @@ export default function MidlineSection({ data }: Props) {
       byGroupRows: [
         byGroup(rows, "Above provisional 2026 LIB, household size (%)", (f) => (f.aboveLIB === "Yes" ? 1 : 0), "share"),
         byGroup(rows, "Above the 2024 LIB held constant (%)", (f) => f.midline.aboveLibConstant2024, "share"),
-        byGroup(rows, "Above 6-person 2026 LIB, $5,996 (%)", (f) => f.midline.aboveLibHousehold6, "share"),
-        byGroup(rows, "Median LIB gap of those below (USD)", (f) => (f.aboveLIB === "Yes" ? null : f.midline.libGapUsd), "median"),
+        byGroup(rows, `Above 6-person 2026 LIB, ${formatMoney(5996, "midline")} (%)`, (f) => f.midline.aboveLibHousehold6, "share"),
+        byGroup(rows, `Median LIB gap of those below (${moneyCode()})`, (f) => (f.aboveLIB === "Yes" || f.midline.libGapUsd == null ? null : toDisplayMoney(f.midline.libGapUsd, "midline")), "median"),
       ],
     };
   }, [rows]);
@@ -304,9 +304,9 @@ export default function MidlineSection({ data }: Props) {
           <>
             <div className="grid grid-cols-2 gap-x-4 px-1">
               <StatRow label="Median mint yield" value={`${mint.medianYield.toFixed(0)} kg/acre`} color="#00CCCC" />
-              <StatRow label="Median oil price" value={`₹${formatNumber(Math.round(mint.medianPrice))}/kg`} color="#FFB703" />
+              <StatRow label="Median oil price" value={`${formatMoneyFromInr(mint.medianPrice, "midline")}/kg`} color="#FFB703" />
               <StatRow label="Sold any oil to an FPC" value={pctFmt(mint.fpcSellers)} color="#219EBC" />
-              <StatRow label="FPC price vs other buyers" value={`${mint.fpcPremium >= 0 ? "+" : ""}₹${mint.fpcPremium.toFixed(0)}/kg`} sub="sold to both" />
+              <StatRow label="FPC price vs other buyers" value={`${mint.fpcPremium >= 0 ? "+" : ""}${formatMoneyFromInr(mint.fpcPremium, "midline")}/kg`} sub="sold to both" />
             </div>
             <SubChart title="Mint yield by group (kg/acre)" tableData={groupTable(mint.table)}
               expandedContent={<MiniGroupedBarChart data={mint.table} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Mint economics" />}>
@@ -401,10 +401,10 @@ export default function MidlineSection({ data }: Props) {
           <>
             <div className="grid grid-cols-2 gap-x-4 px-1">
               <StatRow label="Above provisional 2026 LIB" value={pctFmt(lib.provisional)} color="#FFB703" sub="household size adjusted" />
-              <StatRow label="Above 2024 LIB held constant" value={pctFmt(lib.constant2024)} color="#00A17D" sub="$5,439/yr for 6, by size" />
-              <StatRow label="Above flat $5,996 (6 persons)" value={pctFmt(lib.household6)} sub="every household vs $5,996/yr" />
-              <StatRow label="Median gap of those below" value={formatUSD(lib.medianGap)} color="#FB8500" />
-              <StatRow label="Median household benchmark" value={formatUSD(lib.medianHouseholdLib)} sub="2026, by size" />
+              <StatRow label="Above 2024 LIB held constant" value={pctFmt(lib.constant2024)} color="#00A17D" sub={`${formatMoney(5439, "baseline")}/yr for 6, by size`} />
+              <StatRow label={`Above flat ${formatMoney(5996, "midline")} (6 persons)`} value={pctFmt(lib.household6)} sub={`every household vs ${formatMoney(5996, "midline")}/yr`} />
+              <StatRow label="Median gap of those below" value={formatMoney(lib.medianGap, "midline")} color="#FB8500" />
+              <StatRow label="Median household benchmark" value={formatMoney(lib.medianHouseholdLib, "midline")} sub="2026, by size" />
             </div>
             <SubChart title="Share above the benchmark, by group (%)" tableData={groupTable(lib.byGroupRows)}
               expandedContent={<MiniGroupedBarChart data={lib.byGroupRows} keys={GROUP_KEYS} nameKey="category" height={320} tooltipTitle="Living income readings" />}>

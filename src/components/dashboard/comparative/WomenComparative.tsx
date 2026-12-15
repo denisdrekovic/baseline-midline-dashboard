@@ -5,7 +5,7 @@ import type { Farmer, ProjectGroup } from "@/lib/data/types";
 import { useData } from "@/providers/DataProvider";
 import { useGeo } from "@/providers/GeoProvider";
 import { isAboveLIB } from "@/lib/utils/statistics";
-import { formatPercent, formatUSD } from "@/lib/utils/formatters";
+import { formatPercent, formatMoney, moneyDiff, formatLibBenchmark } from "@/lib/utils/formatters";
 import { PROJECT_COLORS } from "@/lib/data/constants";
 import ChangeIndicator from "@/components/ui/ChangeIndicator";
 import DumbbellChart from "@/components/charts/DumbbellChart";
@@ -251,13 +251,13 @@ export default function WomenComparative({ data, projectFilter }: WomenComparati
             <div className="flex items-baseline gap-2">
               <span className="text-lg font-bold font-mono text-[var(--text-primary)]" style={{ fontFamily: "var(--font-heading)" }}>
                 {kpi.format === "percent" ? formatPercent(kpi.midline)
-                  : kpi.format === "currency" ? formatUSD(kpi.midline)
+                  : kpi.format === "currency" ? formatMoney(kpi.midline, "midline")
                   : kpi.midline.toFixed(2)}
               </span>
-              <ChangeIndicator value={kpi.midline - kpi.baseline} format={kpi.format} higherIsBetter={kpi.higherIsBetter} />
+              <ChangeIndicator value={kpi.format === "currency" ? moneyDiff(kpi.baseline, kpi.midline) : kpi.midline - kpi.baseline} format={kpi.format} higherIsBetter={kpi.higherIsBetter} />
             </div>
             <div className="text-[9px] text-[var(--text-tertiary)] font-mono">
-              was {kpi.format === "percent" ? formatPercent(kpi.baseline) : kpi.format === "currency" ? formatUSD(kpi.baseline) : kpi.baseline.toFixed(2)}
+              was {kpi.format === "percent" ? formatPercent(kpi.baseline) : kpi.format === "currency" ? formatMoney(kpi.baseline, "baseline") : kpi.baseline.toFixed(2)}
             </div>
           </div>
         ))}
@@ -274,7 +274,7 @@ export default function WomenComparative({ data, projectFilter }: WomenComparati
       >
         <DumbbellChart rows={femaleLIBDumbbell} formatter={(v) => formatPercent(v)} height={160} />
         <MethodNote
-          summary="Female LIB %: percentage of female-headed respondents whose total net household income exceeds the Living Income Benchmark ($4,933.50/yr)."
+          summary={`Female LIB %: percentage of female-headed respondents whose total net household income exceeds the Living Income Benchmark (${formatLibBenchmark("baseline")}/yr in 2024, ${formatLibBenchmark("midline")}/yr in 2026, scaled by household size).`}
           caveats={[
             "Groups are not randomly assigned — differences may reflect selection effects. See Overview tab for DiD estimates.",
           ]}

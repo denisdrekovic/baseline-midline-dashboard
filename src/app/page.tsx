@@ -19,7 +19,7 @@ import ComparativeChat from "@/components/dashboard/comparative/ComparativeChat"
 import { useData } from "@/providers/DataProvider";
 import { useGeo } from "@/providers/GeoProvider";
 import { useDashboardLayout } from "@/providers/DashboardLayoutProvider";
-import { formatNumber } from "@/lib/utils/formatters";
+import { formatNumber, formatMoney } from "@/lib/utils/formatters";
 import { isAboveLIB } from "@/lib/utils/statistics";
 import Link from "next/link";
 import { MapPin, BarChart3, ChevronLeft, ChevronRight, BrainCircuit, ArrowRight, DollarSign, Wheat, Heart, Leaf, GitCompareArrows, Target } from "lucide-react";
@@ -211,7 +211,7 @@ export default function DashboardPage() {
                   <div className="w-px h-3" style={{ background: "var(--card-border)" }} />
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-mono font-bold text-[var(--text-primary)]">
-                      ${Math.round(kpis.medianIncome).toLocaleString()}
+                      {formatMoney(kpis.medianIncome)}
                     </span>
                     <span className="text-[10px] text-[var(--text-tertiary)]">median income</span>
                   </div>
